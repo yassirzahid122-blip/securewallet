@@ -24,6 +24,29 @@ every retried request was replayed instead of paying twice.
   run out of money. They answer `409 Insufficient funds` and write nothing.
 - No request failed with an unexpected status (5xx, 401, 422…) in any run.
 
+## Phase 3 rerun: with the security layers on
+
+Phase 3 adds work to every transfer. A rate-limit check goes to Redis, an audit row is written in the transfer's transaction, and three fraud rules run after the commit. The same test was run again on Dec 16, 2026, with the 4-worker load config (which also lifts the per-IP and per-user rate limits, see below).
+
+| Run | Transfer requests | Load phase | Transfers/s | p95 latency | Balance errors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Right after rebuilding the image, run 1 | 595 | 13.80 s | 43 | 12.88 s | **0** |
+| Right after rebuilding the image, run 2 | 595 | 12.44 s | 48 | 11.75 s | **0** |
+| Right after rebuilding the image, run 3 | 576 | 14.43 s | 40 | 13.60 s | **0** |
+| Fraud rules switched off (experiment), run 1 | 577 | 6.70 s | 86 | 6.06 s | **0** |
+| Fraud rules switched off (experiment), run 2 | 583 | 6.47 s | 90 | 5.85 s | **0** |
+| Everything on, after a restart | 595 | 7.03 s | 85 | 6.46 s | **0** |
+| Everything on, run 2 | 571 | 7.25 s | 79 | 6.54 s | **0** |
+| Everything on, run 3 | 581 | 7.57 s | 77 | 6.76 s | **0** |
+
+**What this shows:**
+- **The ledger held in every run:** the 50 wallets kept exactly 5,000,000 centimes, no balance went negative, every retry was replayed, and nothing returned an unexpected status.
+- **The fraud rules cost little:** switching them off saved about half a second per run of 500 transfers, within the run-to-run noise. Their queries use `ix_transfers_from_wallet_id` and take about 0.4 ms each.
+- **The first three runs after the rebuild were twice as slow**, and their p95 broke the test's 10 s threshold. The same code, restarted, then ran 77 to 85 transfers per second, close to Phase 2's 80 to 117. I could not prove the cause: PostgreSQL only keeps the time of its latest autovacuum, so stale table statistics on the grown tables can't be confirmed or ruled out. If it shows up again, the next step is to run `ANALYZE` before the test and compare.
+- **Where the time goes:** sampling `pg_stat_activity` during a run found the same pattern as in Phase 2. 63% of waits are on wallet row locks, and 34% are the app's next query.
+
+**Rate limits in this test:** k6 signs up and logs in 50 users from one IP and sends bursts, so `docker-compose.load.yml` lifts the login, registration and transfer limits. With the normal limits, setup would stop at the 11th sign-up with a 429, which is the limits doing their job. The fraud rules stay on and flag the bursts: the first three runs alone raised 191 velocity alerts.
+
 ## What was tested
 
 | Step | What happens |

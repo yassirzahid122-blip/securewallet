@@ -4,12 +4,16 @@ Testcontainers starts the container once per test run, our Alembic migrations bu
 schema in it (so the migrations are tested too), and every test starts from empty tables.
 """
 
+import socket
+import threading
+import time
 import uuid
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import httpx
 import pytest
+import uvicorn
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
@@ -84,6 +88,29 @@ def client() -> TestClient:
     test_client = TestClient(app)
     test_client.event_hooks["request"].append(_add_idempotency_key)
     return test_client
+
+
+@pytest.fixture(scope="session")
+def live_server(database: None) -> Iterator[str]:
+    """A real Uvicorn server on a free port, for tests that need truly parallel HTTP calls.
+
+    TestClient runs requests inside the test process; this is the app as clients see it,
+    with its own thread pool and connection pool, on the test database.
+    """
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning"))
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 15
+    while not server.started:
+        if time.monotonic() > deadline:
+            raise RuntimeError("test server did not start")
+        time.sleep(0.05)
+    yield f"http://127.0.0.1:{port}"
+    server.should_exit = True
+    thread.join(timeout=10)
 
 
 @pytest.fixture

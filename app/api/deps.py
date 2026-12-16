@@ -28,6 +28,11 @@ def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], session: Ses
     except InvalidTokenError:
         raise unauthorized from None
     user = users.get_by_id(session, user_id)
+    # End this read-only transaction now, so the connection goes back to the pool while
+    # the request waits for a thread to run the endpoint. Holding it across that wait is
+    # how many parallel requests can deadlock the pool. `user` stays usable afterwards
+    # because the session is made with expire_on_commit=False.
+    session.commit()
     if user is None:
         raise unauthorized
     return user

@@ -105,7 +105,7 @@ Done when a test proves that after any set of transfers the ledger sums to the t
 ### Phase 2 — Reliability (week 3)
 
 - [x] `Idempotency-Key` on deposits and transfers, stored with the response
-- [ ] Concurrency test: 200 transfers at once from the same wallet, balance never negative
+- [x] Concurrency test: 200 transfers at once from the same wallet, balance never negative
 - [ ] k6 load test: 500 simultaneous transfers, record requests per second and error count
 - [ ] Consistent JSON errors and request IDs in the logs
 

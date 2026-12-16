@@ -23,6 +23,10 @@ class Settings(BaseSettings):
     postgres_db: str
     postgres_host: str = "localhost"
     postgres_port: int = 5432
+    # Connections kept open to PostgreSQL, plus extra ones allowed under load. A request
+    # waits for a free connection when all are busy, so this caps load on the database.
+    db_pool_size: int = 10
+    db_max_overflow: int = 20
 
     redis_url: str = "redis://localhost:6379/0"
 

@@ -1,6 +1,6 @@
 """Database engine, sessions and the base class for all table models."""
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from functools import lru_cache
 
 from sqlalchemy import Engine, MetaData, create_engine
@@ -29,7 +29,13 @@ class Base(DeclarativeBase):
 def get_engine() -> Engine:
     # Created on first use, not at import, so importing the app never needs a database.
     # pool_pre_ping checks a connection is still alive before handing it out.
-    return create_engine(get_settings().database_url, pool_pre_ping=True)
+    settings = get_settings()
+    return create_engine(
+        settings.database_url,
+        pool_pre_ping=True,
+        pool_size=settings.db_pool_size,
+        max_overflow=settings.db_max_overflow,
+    )
 
 
 @lru_cache
@@ -37,7 +43,14 @@ def get_sessionmaker() -> sessionmaker[Session]:
     return sessionmaker(bind=get_engine(), expire_on_commit=False)
 
 
-def get_session() -> Iterator[Session]:
-    """FastAPI dependency: one session per request, always closed afterwards."""
+async def get_session() -> AsyncIterator[Session]:
+    """FastAPI dependency: one session per request, always closed afterwards.
+
+    It is `async` on purpose, though the session is not: FastAPI runs the cleanup of a
+    sync dependency in its shared thread pool (40 threads). Under load, that pool can fill
+    with requests waiting for a database connection, while the connections are held by
+    requests waiting for a thread to close their session: a deadlock, found by the
+    200-parallel-transfers test. Closing the session on the event loop needs no thread.
+    """
     with get_sessionmaker()() as session:
         yield session

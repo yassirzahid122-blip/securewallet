@@ -30,7 +30,7 @@ pre{overflow-x:auto;background:var(--code);padding:14px 16px;margin:0;border-rad
 .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:3px solid var(--rule)}
 @media(max-width:520px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .figs div{padding:12px 12px 0 0;border-bottom:1px solid var(--hair)}
-.figs b{display:block;font-size:clamp(30px,4vw,44px);font-weight:800;line-height:1}
+.figs b{display:block;font-size:clamp(30px,4vw,44px);font-weight:800;line-height:1;white-space:nowrap}
 .figs span{display:block;color:var(--soft);font-size:14px;padding:6px 0 12px}
 /* ledger picture */
 .ledger{background:var(--panel);border:2px solid var(--rule);padding:18px}
@@ -107,12 +107,12 @@ footer{color:var(--soft);font-size:14px}
   <div>
    <h1>SecureWallet progress</h1>
    <p class="meta">Python wallet and payments API · updated Dec 16, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
-   <p class="verdict">Phase 1 is done: users sign up, deposit and send money, and in 750 random operations the ledger never lost or created a single centime.</p>
+   <p class="verdict">Phase 2 is done: 500 transfers fired at the same moment lost or created 0 centimes in 4 runs, and a retried payment is never paid twice.</p>
    <div class="figs">
-    <div><b>2 of 7</b><span>phases done</span></div>
-    <div><b>80</b><span>tests passing</span></div>
-    <div><b>0</b><span>ledger errors in 750 random operations</span></div>
-    <div><b>10</b><span>commits pushed</span></div>
+    <div><b>3 of 7</b><span>phases done</span></div>
+    <div><b>100</b><span>tests passing</span></div>
+    <div><b>0</b><span>balance errors under load</span></div>
+    <div><b>15</b><span>commits pushed</span></div>
    </div>
   </div>
 
@@ -132,6 +132,65 @@ footer{color:var(--soft);font-size:14px}
 
 <main class="band" style="padding-top:0">
  <div class="wrap">
+
+ <section class="panel" id="phase-2">
+  <div class="head">
+   <h2>Phase 2 · Reliability</h2>
+   <span class="tag">Done Dec 16, 2026</span>
+  </div>
+  <p><b>Done when</b> the load test shows zero balance errors and the real numbers are written down. <b>Result:</b> k6 fired 500 transfers at once between 50 wallets, and retried one success in five with the same key. In all 4 runs the wallets ended holding exactly the 5,000,000 centimes deposited, no balance went negative, every retry was replayed instead of paid again, and no request got an unexpected status. The numbers are in <code>docs/load-test-results.md</code>.</p>
+
+  <h3>What was built</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-2"></tbody></table></div>
+
+  <h3>Load test: 500 transfers at once, 0 balance errors</h3>
+  <p>Measured on a 2-core i3 laptop where k6, the API and PostgreSQL share the same 4 CPU threads, so treat these numbers as a floor.</p>
+  <div class="proof">
+   <div>
+    <b>Transfer requests per second, one bar per run</b>
+    <div class="bars">
+     <p><span>Dev server</span><i style="width:56%"></i><span>65/s</span></p>
+     <p><span>4 workers, run 1</span><i style="width:68%"></i><span>80/s</span></p>
+     <p><span>4 workers, run 2</span><i style="width:97%"></i><span>113/s</span></p>
+     <p><span>4 workers, run 3</span><i style="width:100%"></i><span>117/s</span></p>
+    </div>
+    <small>All 4 runs ended with 0 balance errors. The 95th-percentile response time was 8.2 s on the dev server and 4.5 to 6.6 s with 4 workers, because about 20 transfers queue for each wallet.</small>
+   </div>
+   <div>
+    <b>What the database was waiting on during a run</b>
+    <div class="bars">
+     <p><span>Wallet row locks</span><i class="bad" style="width:65%"></i><span>65%</span></p>
+     <p><span>App's next query</span><i style="width:31%"></i><span>31%</span></p>
+     <p><span>CPU</span><i style="width:3%"></i><span>3%</span></p>
+     <p><span>Disk flush</span><i style="width:1%"></i><span>1%</span></p>
+    </div>
+    <small>Four workers were only 1.2 to 1.8 times faster than one, because transfers spend most of their time queuing for the same wallet's lock. That queue is what stops double spending. Real traffic spreads over far more wallets than this test's 50.</small>
+   </div>
+  </div>
+
+  <h3>Found by the 200-parallel test: the API could freeze</h3>
+  <p>The first run of 200 transfers over real HTTP failed with <code>QueuePool limit of size 10 overflow 20 reached</code>. Each request took a database connection in the login check, then waited for a worker thread to run the transfer. With 200 requests at once, all 30 connections were held by requests waiting for threads, and the threads were waiting for connections. Nothing could move. The fix returns the connection right after the login check, and opens and closes sessions outside the thread pool. I then undid the fix for one run, and the test failed again with the same error.</p>
+
+  <div class="cols">
+   <div>
+    <h3>Checks that passed</h3>
+    <ul class="checks" id="checks-2"></ul>
+   </div>
+   <div>
+    <h3>Try it yourself</h3>
+    <div class="copy"><span style="color:var(--soft);font-size:14px">Load test: takes about a minute</span><button class="cp" data-for="cmd2" type="button">Copy</button></div>
+<pre id="cmd2">docker compose -f docker-compose.yml -f docker-compose.load.yml up -d --wait
+docker run --rm --network securewallet_default -v "${PWD}/tests/load:/scripts" -e BASE_URL=http://api:8000 grafana/k6:2.4.0 run /scripts/transfers.js
+docker compose up -d</pre>
+    <p style="margin-top:12px;font-size:15px;color:var(--soft)">The last line puts the normal dev server back. In Swagger, <code>POST /transfers</code> now asks for an <b>Idempotency-Key</b>: send the same transfer twice with the same key and the second answer has <code>idempotent-replayed: true</code> and the same transfer id. Any error now looks like <code>{"error": {"code": "insufficient_funds", "message": "…", "request_id": "…"}}</code>, and the same id is in the <code>X-Request-ID</code> header and in <code>docker compose logs api</code>.</p>
+    <h3>Things to know</h3>
+    <ul class="notes" id="notes-2"></ul>
+   </div>
+  </div>
+
+  <h3>Be ready to explain</h3>
+  <dl id="explain-2"></dl>
+ </section>
 
  <section class="panel" id="phase-1">
   <div class="head">
@@ -233,12 +292,119 @@ uv run pytest</pre>
 {
 const repo='https://github.com/yassirzahid122-blip/securewallet/commit/';
 const phases=[
- ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","next"],["3","Security",""],
+ ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","done"],["3","Security","next"],
  ["4","Delivery",""],["5","Documentation",""],["6","Frontend (optional)",""]];
 document.getElementById('track').innerHTML=phases.map(([n,t,s])=>
  `<a href="${s==='done'?'#phase-'+n:'#track'}" class="${s}"><span class="n">Phase ${n}</span><span class="t">${t}</span><span class="s">${s==='done'?'Done':s==='next'?'Up next':'Not started'}</span><div class="bar"></div></a>`).join('');
 
 const data={
+ "2":{
+ "tasks": [
+  [
+   "Idempotency-Key on deposits and transfers",
+   "The header is required. The key, a hash of the request and the saved response are written in the same transaction as the transfer. A retry with the same key gets the saved answer, marked <code>Idempotent-Replayed: true</code>. The same key on a different request answers 422. Two copies arriving at once can't both pay: the database's unique rule lets one win, and the other replays its answer.",
+   "9edeb76"
+  ],
+  [
+   "200 transfers at once over HTTP",
+   "200 real HTTP requests leave one wallet holding 100.00 MAD at the same moment: exactly 100 succeed and 100 are refused, and the running balance never dips below 0. A second test sends one key 20 times at once and gets 1 transfer and 19 replays. Also fixes the connection-pool freeze this test found.",
+   "1c32a9a"
+  ],
+  [
+   "k6 load test, 500 transfers",
+   "<code>tests/load/transfers.js</code>: 50 users, 500 transfers at once, retries with the same key, and a final check that no money was lost or created. Thresholds make the run fail on any balance error. <code>docker-compose.load.yml</code> runs the API with 4 workers. Results and analysis in <code>docs/load-test-results.md</code>.",
+   "ff842af"
+  ],
+  [
+   "JSON errors and request IDs",
+   "Every error has one shape with a stable <code>code</code>. Validation errors name the field but never echo the input, and a crash answers a plain 500 while the traceback goes to the log. Every request gets an <code>X-Request-ID</code>, and every log line is JSON carrying that ID.",
+   "8c9712e"
+  ]
+ ],
+ "checks": [
+  [
+   "uv run pytest",
+   "100 passed in 64 s: 39 unit, 61 integration against a real PostgreSQL 17"
+  ],
+  [
+   "200 transfers over HTTP from 100.00 MAD",
+   "Exactly 100 × 201 and 100 × 409, running balance never below 0, passed 3 runs in a row"
+  ],
+  [
+   "Same Idempotency-Key 20 times at once",
+   "1 transfer created, 19 replays of it"
+  ],
+  [
+   "k6: 500 transfers at once, 4 runs",
+   "0 balance errors and 0 unexpected statuses in every run; 65 transfers/s on the dev server, 80 to 117 with 4 workers"
+  ],
+  [
+   "Ledger after every load run",
+   "50 wallets hold exactly 5,000,000 centimes, none negative; 76 to 91 retries per run, all replayed"
+  ],
+  [
+   "Error shape",
+   "401, 404, 405, 409, 422 and 500 all use it; a rejected password is never echoed; a crash shows no internals"
+  ],
+  [
+   "Live run through Docker",
+   "One key sent 3 times made 1 transfer. Request <code>demo-44</code> tagged both the service's “transfer completed” line and the access line"
+  ],
+  [
+   "Ruff (with Bandit rules) and mypy strict",
+   "All checks passed, no issues in 33 source files"
+  ]
+ ],
+ "notes": [
+  "Only successful answers are saved under a key. A transfer refused for lack of money can be sent again with the same key after a deposit, and then it goes through.",
+  "Idempotency keys are kept forever for now. In production a daily job would delete keys older than, say, 24 hours.",
+  "The load numbers come from a laptop shared with k6 itself, and the same settings gave 5.0 to 7.3 s per run. They show the design is correct under pressure, not how fast it is on a server.",
+  "The dev server's own access log is off. The API writes its own access line instead, with the request ID and the duration.",
+  "A client can send its own <code>X-Request-ID</code> (letters, digits, <code>. _ -</code>, up to 64). Anything else is replaced, so odd input never reaches the logs."
+ ],
+ "explain": [
+  [
+   "What is an idempotency key and why does a payment API need one?",
+   "A phone sends a payment, the network drops before the answer arrives, and the app retries. Without a key, that retry is a second payment. With one, the server sees the key again and sends back the first answer. Stripe and most payment APIs work this way."
+  ],
+  [
+   "Why save the key in the same transaction as the transfer?",
+   "If they were saved separately, a crash in between would leave a transfer with no key, so a retry pays twice, or a key with no transfer. In one transaction, both are saved or neither is."
+  ],
+  [
+   "What if two copies with the same key arrive at the same moment?",
+   "Both may find no saved key and start. But the key column has a UNIQUE constraint, so only one transaction can commit. The other gets an error, rolls back its whole transfer, and replays the winner's answer. The test proves it: 20 copies, 1 transfer."
+  ],
+  [
+   "Why is the same key with a different body an error?",
+   "It's almost always a client bug, such as reusing a key for a new payment. Replaying the old answer would hide that a different payment was never made, so the API answers 422."
+  ],
+  [
+   "What was the connection-pool freeze?",
+   "FastAPI runs sync code in a pool of 40 threads. Requests held one of 30 database connections while waiting for a thread, and the threads were waiting for connections, so nothing moved. The fix: give the connection back right after the login check, and open and close sessions outside the thread pool. Only a test with real parallel HTTP requests could find this."
+  ],
+  [
+   "Why didn't 4 workers make it 4 times faster?",
+   "The database spent 65% of its waiting time on wallet row locks. Two transfers touching the same wallet must take turns, and that's on purpose. More Python processes can't speed up a queue for one row."
+  ],
+  [
+   "What is a request ID for?",
+   "A user reports a failed payment and quotes the ID from the error. One search in the logs then shows every line of that request, from the login check to the database. It's the first step of tracing a request across services."
+  ],
+  [
+   "How does every log line know its request ID?",
+   "The middleware puts it in a ContextVar, which holds a separate value for each request even when many run at once. Python's logging adds it to each record as the record is created, so lines from deep in the service code carry it too."
+  ],
+  [
+   "Why do errors have both a code and a message?",
+   "The code, like <code>insufficient_funds</code>, is fixed, so a mobile app can branch on it. The message is for people and can be reworded or translated without breaking any client."
+  ],
+  [
+   "Why hide crash details and not echo invalid input?",
+   "A stack trace tells an attacker the libraries, file paths and sometimes data. FastAPI's default validation error repeats the submitted value, which could send a password back. The client gets a code and the request ID; the full details stay in the server log."
+  ]
+ ]
+},
  "1":{
   tasks:[
    ["Register and log in","Argon2 password hashing (pwdlib), 15-minute JWT access tokens (PyJWT), 7-day refresh tokens stored only as SHA-256 hashes. Same answer for a wrong password and an unknown email. Testcontainers setup, and the API container runs migrations on start.","52c3d89"],

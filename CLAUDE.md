@@ -11,6 +11,7 @@ The full plan, with phases, task lists and the data model, is in `PLAN.md`. Read
 - **This is a learning project.** Yassir must be able to explain every part in an interview. When you introduce something non-obvious (row locking, idempotency, TOTP, token rotation), add a short comment explaining *why*, and summarise it in plain words at the end of your reply.
 - **Write tests together with the code, not afterwards.** Each phase ends with tests passing.
 - **Make small, focused git commits** with clear messages, one per task where possible.
+- **After each phase, show Yassir the work before starting the next one.** Add that phase's section to the progress report (`docs/progress/index.html`, published as the "SecureWallet progress" artifact, slug `6522fed9-5c45-4850-a2d1-13c29ab70a9b`): what was built, the checks that passed with real numbers, the commits, how to try it, and the interview notes. Then republish it, share the link, and wait for a go-ahead.
 
 ## Rules that must never be broken
 

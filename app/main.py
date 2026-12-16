@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api import auth, health, wallets
+from app.api import auth, health, transfers, wallets
 
 
 def create_app() -> FastAPI:
@@ -12,6 +12,7 @@ def create_app() -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(wallets.router)
+    app.include_router(transfers.router)
     return app
 
 

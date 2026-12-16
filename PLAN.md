@@ -96,8 +96,8 @@ Done when `docker compose up` starts everything and `/docs` shows Swagger.
 
 - [x] Register and log in (Argon2 hashing, 15-minute access tokens, refresh tokens)
 - [x] Create a wallet, deposit (simulated, no real bank), view balance and history
-- [ ] Transfers between wallets with the double-entry ledger, amounts in centimes
-- [ ] Row locks in a fixed order; insufficient funds and same-wallet transfers rejected
+- [x] Transfers between wallets with the double-entry ledger, amounts in centimes
+- [x] Row locks in a fixed order; insufficient funds and same-wallet transfers rejected
 - [ ] Unit tests for the ledger rules, integration tests with Testcontainers
 
 Done when a test proves that after any set of transfers the ledger sums to the total deposited.

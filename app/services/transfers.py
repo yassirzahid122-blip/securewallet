@@ -1,0 +1,75 @@
+"""Money transfers between two user wallets."""
+
+from sqlalchemy.orm import Session
+
+from app.models import Transfer
+from app.repositories import wallets as wallet_repo
+from app.services import wallets
+from app.services.ledger import record_movement
+
+
+class SameWalletError(Exception):
+    pass
+
+
+class RecipientNotFoundError(Exception):
+    pass
+
+
+class CurrencyMismatchError(Exception):
+    pass
+
+
+class InsufficientFundsError(Exception):
+    pass
+
+
+def transfer(
+    session: Session, user_id: int, from_wallet_id: int, to_wallet_id: int, amount: int
+) -> Transfer:
+    """Move `amount` centimes from one of the user's wallets to another user wallet.
+
+    Everything happens in one database transaction: the transfer row and its two ledger
+    entries are saved together, or not at all.
+    """
+    if from_wallet_id == to_wallet_id:
+        raise SameWalletError
+
+    # 1. The user may only spend from a wallet they own (404 otherwise, see get_owned).
+    wallets.get_owned(session, user_id, from_wallet_id)
+
+    # 2. Money can only go to a user wallet. Sending to the system wallet would be a
+    #    withdrawal in disguise.
+    recipient = wallet_repo.get(session, to_wallet_id)
+    if recipient is None or recipient.kind != "user":
+        raise RecipientNotFoundError
+
+    # 3. Lock both wallets, lowest id first (see wallet_repo.lock for why the order matters).
+    #    From here until commit, no other transfer can touch either wallet.
+    locked = wallet_repo.lock(session, [from_wallet_id, to_wallet_id])
+    source, destination = locked[from_wallet_id], locked[to_wallet_id]
+
+    try:
+        # 4. Checks run under the lock, on the current data, so nothing can change between
+        #    "is there enough money?" and "take the money" (no check-then-act race).
+        if source.status != "active" or destination.status != "active":
+            raise wallets.WalletNotActiveError
+        if source.currency != destination.currency:
+            raise CurrencyMismatchError
+        if wallet_repo.balance(session, source.id) < amount:
+            raise InsufficientFundsError
+
+        # 5. Write the transfer and its two ledger entries.
+        movement = record_movement(
+            session,
+            kind="transfer",
+            from_wallet_id=source.id,
+            to_wallet_id=destination.id,
+            amount=amount,
+        )
+    except Exception:
+        session.rollback()  # releases the locks; nothing was written
+        raise
+
+    session.commit()  # saves everything and releases the locks
+    return movement

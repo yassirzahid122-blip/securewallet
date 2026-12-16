@@ -26,8 +26,11 @@ The full plan, with phases, task lists and the data model, is in `PLAN.md`. Read
 
 Python 3.12+, uv, FastAPI, Pydantic, PostgreSQL, SQLAlchemy 2.0, Alembic, Redis, pytest, Testcontainers, httpx, k6, Ruff, mypy, Bandit, pip-audit, Docker Compose, GitHub Actions.
 
-## Commands (fill these in during Phase 0)
+## Commands
 
-- Start everything: `docker compose up`
+- First time: copy `.env.example` to `.env` and set a password (on this machine `POSTGRES_PORT=5433`, because a local PostgreSQL already uses 5432)
+- Start everything: `docker compose up` (API on http://localhost:8000, Swagger at `/docs`)
+- Start only the database and Redis: `docker compose up -d db redis`
 - Run the tests: `uv run pytest`
-- Lint and type-check: `uv run ruff check . && uv run mypy app`
+- Lint, format check and type-check: `uv run ruff check . && uv run ruff format --check . && uv run mypy app`
+- New migration: `uv run alembic revision --autogenerate -m "message"`, then `uv run alembic upgrade head`

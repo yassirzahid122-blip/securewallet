@@ -18,3 +18,32 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.7",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle errors and warnings
+    "F",       # pyflakes: unused imports, undefined names
+    "I",       # import order
+    "B",       # bugbear: likely bugs
+    "UP",      # modern Python syntax
+    "S",       # bandit: security checks
+    "SIM",     # simpler code
+]
+
+[tool.ruff.lint.per-file-ignores]
+# assert is how pytest checks things; it is only unsafe in production code.
+# Tests also use fake passwords on purpose (S105, S106).
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

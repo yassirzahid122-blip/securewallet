@@ -42,4 +42,4 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     """Load settings once and reuse them (also easy to override in tests)."""
-    return Settings()  # type: ignore[call-arg]  # values come from the environment
+    return Settings()

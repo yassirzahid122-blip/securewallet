@@ -88,7 +88,7 @@ Six phases, each ending in something that works and is pushed to GitHub, so the 
 - [x] Create the GitHub repo, `pyproject.toml` with uv, and the folder structure above
 - [x] Docker Compose with PostgreSQL and Redis
 - [x] FastAPI app with a `/health` endpoint, settings from environment variables
-- [ ] Alembic connected, Ruff and pytest running
+- [x] Alembic connected, Ruff and pytest running
 
 Done when `docker compose up` starts everything and `/docs` shows Swagger.
 

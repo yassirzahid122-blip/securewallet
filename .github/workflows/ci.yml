@@ -1,0 +1,71 @@
+# Runs every check on every push and pull request. A red job blocks nothing by itself,
+# but a red badge on main is visible to anyone who opens the repo.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# The workflow only reads the code. Least privilege: a compromised step can't push or
+# change releases with the token GitHub hands to the job.
+permissions:
+  contents: read
+
+# A new push to the same branch cancels the run that is still going for the old one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UV_VERSION: "0.13.16"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  checks:
+    name: Lint, types and security scans
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Actions are pinned to a full commit SHA, not a tag: a tag can be moved to other
+      # code later, a commit can't. The comment says which release it is.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      # --frozen: install exactly what uv.lock says, and fail if it is out of date.
+      - run: uv sync --frozen
+      - name: Ruff (style, bugs, and Bandit's rules)
+        run: uv run ruff check .
+      - name: Ruff format
+        run: uv run ruff format --check .
+      - name: mypy (strict)
+        run: uv run mypy app
+      - name: Bandit (unsafe code patterns)
+        run: uv run bandit -q -r app
+      # Audits what production installs: the locked runtime dependencies, with hashes.
+      - name: pip-audit (known vulnerabilities)
+        run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt -o requirements.txt
+          uv run pip-audit --strict --disable-pip --require-hashes -r requirements.txt
+
+  tests:
+    name: Tests (PostgreSQL and Redis in Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --frozen
+      # GitHub's Ubuntu runners have Docker, so Testcontainers starts a real PostgreSQL 17
+      # and Redis 8 here, as on a laptop. Test settings come from tests/conftest.py.
+      - run: uv run pytest -q

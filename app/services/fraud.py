@@ -70,7 +70,8 @@ def _unusual_amount(session: Session, transfer: Transfer) -> dict[str, Any] | No
     if count < settings.fraud_min_history:
         return None  # too little history to know what "usual" is
     # avg() of integers comes back as an exact Decimal, never a float.
-    assert isinstance(average, Decimal)  # noqa: S101  # count > 0, so avg is not NULL
+    if not isinstance(average, Decimal):  # count > 0, so avg is never NULL here
+        raise TypeError(f"expected a Decimal average, got {average!r}")
     if transfer.amount <= settings.fraud_unusual_factor * average:
         return None
     return {"amount": transfer.amount, "average": int(average.to_integral_value())}

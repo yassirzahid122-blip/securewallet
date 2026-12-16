@@ -69,19 +69,29 @@ def error_response(
     return JSONResponse({"error": body}, status_code=status_code, headers=headers)
 
 
-async def _api_error(_: Request, exc: Exception) -> Response:
-    assert isinstance(exc, ApiError)  # noqa: S101  # registered for ApiError only
+def _expect[E: Exception](exc: Exception, kind: type[E]) -> E:
+    """Narrow the handler's argument to the type it was registered for.
+
+    Not an `assert`: Python drops asserts when run with -O, and Bandit flags them for that.
+    """
+    if not isinstance(exc, kind):
+        raise TypeError(f"expected {kind.__name__}, got {type(exc).__name__}")
+    return exc
+
+
+async def _api_error(_: Request, error: Exception) -> Response:
+    exc = _expect(error, ApiError)
     return error_response(exc.status_code, exc.code, exc.message, headers=exc.headers)
 
 
-async def _http_error(_: Request, exc: Exception) -> Response:
-    assert isinstance(exc, StarletteHTTPException)  # noqa: S101
+async def _http_error(_: Request, error: Exception) -> Response:
+    exc = _expect(error, StarletteHTTPException)
     code = _CODES_BY_STATUS.get(exc.status_code, "http_error")
     return error_response(exc.status_code, code, str(exc.detail), headers=exc.headers)
 
 
-async def _validation_error(_: Request, exc: Exception) -> Response:
-    assert isinstance(exc, RequestValidationError)  # noqa: S101
+async def _validation_error(_: Request, error: Exception) -> Response:
+    exc = _expect(error, RequestValidationError)
     # Say which field is wrong and why, but never echo the submitted value back:
     # FastAPI's default does, which would send a rejected password back in the response.
     details = [

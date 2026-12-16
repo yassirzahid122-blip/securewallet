@@ -125,7 +125,7 @@ Done when tests show: a user cannot read another user's wallet, a brute-force lo
 
 ### Phase 4 — Delivery (week 6)
 
-- [ ] GitHub Actions: Ruff, mypy, pytest, Bandit and pip-audit on every push
+- [x] GitHub Actions: Ruff, mypy, pytest, Bandit and pip-audit on every push
 - [ ] Production Dockerfile (non-root user, small image)
 - [ ] Deploy to a free host with a managed PostgreSQL, secrets in environment variables
 

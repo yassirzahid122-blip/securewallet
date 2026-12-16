@@ -36,10 +36,16 @@ class RefreshRequest(BaseModel):
     refresh_token: str = Field(min_length=1, max_length=200)
 
 
-class AccessTokenResponse(BaseModel):
-    access_token: str
-    token_type: str = "bearer"  # noqa: S105  # the OAuth2 token kind, not a secret
-    expires_in: int
+class LogoutRequest(BaseModel):
+    # The refresh token of this device. Or all_devices=true to end every session.
+    refresh_token: str | None = Field(default=None, min_length=1, max_length=200)
+    all_devices: bool = False
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+    code: TotpCode | None = None  # required when 2FA is on
 
 
 class TwoFactorChallengeResponse(BaseModel):

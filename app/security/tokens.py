@@ -35,6 +35,9 @@ class InvalidTokenError(Exception):
 class AccessClaims:
     user_id: int
     amr: tuple[str, ...]
+    # Must equal the user's token_version. Raising that number in the database (password
+    # change, stolen refresh token) makes every access token issued before it invalid.
+    token_version: int
 
     @property
     def used_two_factor(self) -> bool:
@@ -70,7 +73,10 @@ def _user_id(payload: dict[str, Any]) -> int:
 
 
 def create_access_token(
-    user_id: int, amr: tuple[str, ...] = PASSWORD_ONLY, now: datetime | None = None
+    user_id: int,
+    amr: tuple[str, ...] = PASSWORD_ONLY,
+    token_version: int = 0,
+    now: datetime | None = None,
 ) -> str:
     issued_at = now or datetime.now(UTC)
     return _encode(
@@ -78,6 +84,7 @@ def create_access_token(
             "sub": str(user_id),
             "type": "access",
             "amr": list(amr),
+            "ver": token_version,
             "iat": issued_at,
             "exp": issued_at + timedelta(minutes=get_settings().access_token_minutes),
             "jti": uuid.uuid4().hex,
@@ -91,7 +98,10 @@ def decode_access_token(token: str) -> AccessClaims:
     amr = payload.get("amr", list(PASSWORD_ONLY))
     if not isinstance(amr, list) or not all(isinstance(method, str) for method in amr):
         raise InvalidTokenError("bad amr")
-    return AccessClaims(user_id=_user_id(payload), amr=tuple(amr))
+    version = payload.get("ver", 0)
+    if not isinstance(version, int):
+        raise InvalidTokenError("bad version")
+    return AccessClaims(user_id=_user_id(payload), amr=tuple(amr), token_version=version)
 
 
 def create_mfa_token(user_id: int, now: datetime | None = None) -> str:

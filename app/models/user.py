@@ -24,6 +24,8 @@ class User(Base):
     # Account lockout: wrong passwords or codes in a row, and the end of the current lock.
     failed_logins: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Copied into every access token; raising it signs the user out everywhere at once.
+    token_version: Mapped[int] = mapped_column(Integer, server_default=text("0"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     @property
@@ -40,4 +42,9 @@ class RefreshToken(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # rotated, logout, logout_all, password_change or reuse_detected. "rotated" matters:
+    # a rotated token that comes back means someone kept a copy of it.
+    revoked_reason: Mapped[str | None] = mapped_column(String(20))
+    # How the login was proved ("pwd" or "pwd otp"), so refreshed access tokens keep it.
+    amr: Mapped[str] = mapped_column(String(20), server_default=text("'pwd'"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

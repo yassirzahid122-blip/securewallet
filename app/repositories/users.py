@@ -15,15 +15,57 @@ def get_by_id(session: Session, user_id: int) -> User | None:
     return session.get(User, user_id)
 
 
-def get_active_refresh_token(
-    session: Session, token_hash: str, now: datetime
-) -> RefreshToken | None:
-    return session.scalar(
-        select(RefreshToken).where(
+def rotate_refresh_token(session: Session, token_hash: str, now: datetime) -> RefreshToken | None:
+    """Revoke a valid refresh token and return it, in one atomic UPDATE.
+
+    "Find it, then revoke it" in two steps would let two requests with the same token
+    both find it valid and both get new tokens. With one UPDATE ... WHERE revoked_at IS
+    NULL, PostgreSQL lets only one of them change the row; the other changes nothing.
+    """
+    return session.scalars(
+        update(RefreshToken)
+        .where(
             RefreshToken.token_hash == token_hash,
             RefreshToken.revoked_at.is_(None),
             RefreshToken.expires_at > now,
         )
+        .values(revoked_at=now, revoked_reason="rotated")
+        .returning(RefreshToken)
+    ).one_or_none()
+
+
+def find_refresh_token(session: Session, token_hash: str) -> RefreshToken | None:
+    return session.scalar(select(RefreshToken).where(RefreshToken.token_hash == token_hash))
+
+
+def revoke_refresh_token(
+    session: Session, user_id: int, token_hash: str, now: datetime, reason: str
+) -> None:
+    # The user_id condition: nobody can revoke a token that isn't theirs.
+    session.execute(
+        update(RefreshToken)
+        .where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.token_hash == token_hash,
+            RefreshToken.revoked_at.is_(None),
+        )
+        .values(revoked_at=now, revoked_reason=reason)
+    )
+
+
+def revoke_all_refresh_tokens(session: Session, user_id: int, now: datetime, reason: str) -> None:
+    session.execute(
+        update(RefreshToken)
+        .where(RefreshToken.user_id == user_id, RefreshToken.revoked_at.is_(None))
+        .values(revoked_at=now, revoked_reason=reason)
+    )
+
+
+def end_all_sessions(session: Session, user_id: int, now: datetime, reason: str) -> None:
+    """Revoke every refresh token and invalidate every access token of the user."""
+    revoke_all_refresh_tokens(session, user_id, now, reason)
+    session.execute(
+        update(User).where(User.id == user_id).values(token_version=User.token_version + 1)
     )
 
 

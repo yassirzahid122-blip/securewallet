@@ -7,7 +7,8 @@ from app.api.deps import CurrentUser, SessionDep
 from app.api.errors import ApiError
 from app.api.rate_limits import limit_login, limit_two_factor_login
 from app.schemas.auth import (
-    AccessTokenResponse,
+    ChangePasswordRequest,
+    LogoutRequest,
     RefreshRequest,
     RegisterRequest,
     TokenResponse,
@@ -77,14 +78,46 @@ def _token_response(tokens: auth.Tokens) -> TokenResponse:
 
 
 @router.post("/refresh")
-def refresh(body: RefreshRequest, session: SessionDep) -> AccessTokenResponse:
+def refresh(body: RefreshRequest, session: SessionDep) -> TokenResponse:
+    """Swap a refresh token for a new access token **and a new refresh token**.
+
+    The refresh token sent is used up. Sending it again ends all your sessions, because
+    it means a copy of it is somewhere it shouldn't be.
+    """
     try:
-        access_token = auth.refresh(session, body.refresh_token)
+        tokens = auth.refresh(session, body.refresh_token)
     except auth.InvalidRefreshTokenError:
         raise ApiError(
             status.HTTP_401_UNAUTHORIZED, "invalid_refresh_token", "Invalid refresh token"
         ) from None
-    return AccessTokenResponse(access_token=access_token, expires_in=auth.access_token_seconds())
+    return _token_response(tokens)
+
+
+@router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
+def logout(body: LogoutRequest, user: CurrentUser, session: SessionDep) -> None:
+    """End this device's session (its refresh token), or every session with `all_devices`."""
+    auth.logout(session, user.id, body.refresh_token, body.all_devices)
+
+
+@router.post("/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(body: ChangePasswordRequest, user: CurrentUser, session: SessionDep) -> None:
+    """Change your password. Every session ends, so you log in again with the new one."""
+    try:
+        auth.change_password(session, user.id, body.current_password, body.new_password, body.code)
+    except auth.WrongPasswordError:
+        raise ApiError(
+            status.HTTP_401_UNAUTHORIZED, "invalid_credentials", "Incorrect password"
+        ) from None
+    except auth.TwoFactorCodeRequiredError:
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "two_factor_code_required",
+            "2FA is on: send a current code too",
+        ) from None
+    except auth.InvalidTwoFactorCodeError:
+        raise ApiError(
+            status.HTTP_401_UNAUTHORIZED, "invalid_two_factor_code", "Invalid code"
+        ) from None
 
 
 @router.get("/me")

@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
@@ -20,6 +21,8 @@ from app.security.tokens import (
 )
 from app.services import two_factor
 
+log = logging.getLogger(__name__)
+
 
 class EmailAlreadyRegisteredError(Exception):
     pass
@@ -35,6 +38,22 @@ class AccountLockedError(InvalidCredentialsError):
 
 
 class InvalidRefreshTokenError(Exception):
+    pass
+
+
+class RefreshTokenReuseError(InvalidRefreshTokenError):
+    """A token that was already rotated came back: a copy of it is in someone's hands."""
+
+
+class WrongPasswordError(Exception):
+    pass
+
+
+class TwoFactorCodeRequiredError(Exception):
+    pass
+
+
+class InvalidTwoFactorCodeError(Exception):
     pass
 
 
@@ -97,7 +116,7 @@ def login(session: Session, email: str, password: str) -> Tokens | TwoFactorChal
             expires_in=get_settings().mfa_token_minutes * 60,
         )
     user.failed_logins = 0
-    return _issue_tokens(session, user.id, PASSWORD_ONLY)
+    return _issue_tokens(session, user, PASSWORD_ONLY)
 
 
 def login_with_code(session: Session, mfa_token: str, code: str) -> Tokens:
@@ -120,31 +139,94 @@ def login_with_code(session: Session, mfa_token: str, code: str) -> Tokens:
         raise InvalidTwoFactorLoginError from None
     user.failed_logins = 0
     # The used code step, the reset count and the new refresh token are committed together.
-    return _issue_tokens(session, user_id, PASSWORD_AND_OTP)
+    return _issue_tokens(session, user, PASSWORD_AND_OTP)
 
 
-def _issue_tokens(session: Session, user_id: int, amr: tuple[str, ...]) -> Tokens:
+def _issue_tokens(
+    session: Session, user: User, amr: tuple[str, ...], expires_at: datetime | None = None
+) -> Tokens:
     refresh_token = new_refresh_token()
     session.add(
         RefreshToken(
-            user_id=user_id,
+            user_id=user.id,
             token_hash=hash_refresh_token(refresh_token),
-            expires_at=datetime.now(UTC) + timedelta(days=get_settings().refresh_token_days),
+            amr=" ".join(amr),
+            expires_at=expires_at
+            or datetime.now(UTC) + timedelta(days=get_settings().refresh_token_days),
         )
     )
     session.commit()
-    return Tokens(create_access_token(user_id, amr), refresh_token, access_token_seconds())
+    access_token = create_access_token(user.id, amr, user.token_version)
+    return Tokens(access_token, refresh_token, access_token_seconds())
 
 
-def refresh(session: Session, refresh_token: str) -> str:
-    """Return a new access token for a valid, unrevoked, unexpired refresh token."""
-    stored = users.get_active_refresh_token(
-        session, hash_refresh_token(refresh_token), datetime.now(UTC)
-    )
+def refresh(session: Session, refresh_token: str) -> Tokens:
+    """Swap a valid refresh token for a new pair. The old refresh token stops working.
+
+    Rotation means a refresh token is used at most once. If a used one comes back, either
+    the user or an attacker has an old copy, and the server can't tell which: so every
+    session of that user is ended, and the real user just logs in again.
+    """
+    now = datetime.now(UTC)
+    token_hash = hash_refresh_token(refresh_token)
+    stored = users.rotate_refresh_token(session, token_hash, now)
     if stored is None:
+        old = users.find_refresh_token(session, token_hash)
+        if old is not None and old.revoked_reason == "rotated":
+            users.end_all_sessions(session, old.user_id, now, "reuse_detected")
+            session.commit()
+            log.warning("refresh token reuse detected", extra={"user_id": old.user_id})
+            raise RefreshTokenReuseError
+        session.rollback()
         raise InvalidRefreshTokenError
-    # Rotation (a new refresh token each time) and revocation on logout come in Phase 3.
-    return create_access_token(stored.user_id)
+    user = users.get_by_id(session, stored.user_id)
+    if user is None:
+        session.rollback()
+        raise InvalidRefreshTokenError
+    # The new token keeps the old one's expiry: refreshing can't stretch a login past
+    # 7 days, so a stolen chain of tokens dies at the latest when the login would have.
+    return _issue_tokens(session, user, tuple(stored.amr.split()), expires_at=stored.expires_at)
+
+
+def logout(session: Session, user_id: int, refresh_token: str | None, all_devices: bool) -> None:
+    now = datetime.now(UTC)
+    if all_devices:
+        users.end_all_sessions(session, user_id, now, "logout_all")
+    elif refresh_token is not None:
+        users.revoke_refresh_token(
+            session, user_id, hash_refresh_token(refresh_token), now, "logout"
+        )
+    session.commit()
+
+
+def change_password(
+    session: Session, user_id: int, current_password: str, new_password: str, code: str | None
+) -> None:
+    """Set a new password and end every session, on every device.
+
+    The current password is required (and a code with 2FA on), so someone holding a
+    stolen access token for 15 minutes can't take the account over for good.
+    """
+    now = datetime.now(UTC)
+    user = session.get(User, user_id, with_for_update=True, populate_existing=True)
+    if user is None:
+        raise WrongPasswordError
+    if not verify_password(current_password, user.password_hash):
+        users.record_failed_login(session, user_id, now)  # guesses count toward the lockout
+        session.commit()
+        raise WrongPasswordError
+    if user.two_factor_enabled:
+        if code is None:
+            session.rollback()
+            raise TwoFactorCodeRequiredError
+        try:
+            two_factor.check_code(session, user_id, code)
+        except two_factor.InvalidCodeError:
+            raise InvalidTwoFactorCodeError from None
+    user.password_hash = hash_password(new_password)
+    # Whoever had the old password may hold sessions: they all end with it.
+    users.end_all_sessions(session, user_id, now, "password_change")
+    session.commit()
 
 
 def access_token_seconds() -> int:

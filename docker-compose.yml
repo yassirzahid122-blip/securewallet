@@ -1,7 +1,9 @@
 # Local development stack. Start everything with: docker compose up
 services:
   api:
-    build: .
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
     env_file: .env
     # Inside the Compose network the services find each other by name.
     environment:

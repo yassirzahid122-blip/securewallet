@@ -86,7 +86,7 @@ Six phases, each ending in something that works and is pushed to GitHub, so the 
 ### Phase 0 — Setup (week 1, first days)
 
 - [x] Create the GitHub repo, `pyproject.toml` with uv, and the folder structure above
-- [ ] Docker Compose with PostgreSQL and Redis
+- [x] Docker Compose with PostgreSQL and Redis
 - [ ] FastAPI app with a `/health` endpoint, settings from environment variables
 - [ ] Alembic connected, Ruff and pytest running
 

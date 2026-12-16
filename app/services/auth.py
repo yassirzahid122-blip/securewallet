@@ -29,12 +29,17 @@ class InvalidCredentialsError(Exception):
     pass
 
 
+class AccountLockedError(InvalidCredentialsError):
+    """Too many failures in a row. The API answers exactly as for a wrong password, so a
+    lock doesn't tell an attacker that the email exists."""
+
+
 class InvalidRefreshTokenError(Exception):
     pass
 
 
 class InvalidTwoFactorLoginError(Exception):
-    """Bad or expired MFA token, or a wrong code, at the second login step."""
+    """Bad or expired MFA token, a wrong code, or a locked account, at the second step."""
 
 
 @dataclass(frozen=True)
@@ -67,31 +72,54 @@ def register(session: Session, email: str, password: str) -> User:
 
 
 def login(session: Session, email: str, password: str) -> Tokens | TwoFactorChallenge:
+    now = datetime.now(UTC)
     user = users.get_by_email(session, email)
     if user is None:
         verify_against_dummy(password)
         raise InvalidCredentialsError
-    if not verify_password(password, user.password_hash):
+    password_ok = verify_password(password, user.password_hash)
+    # The lock is checked after hashing, so a locked account answers just as slowly.
+    if users.is_locked(user, now):
+        raise AccountLockedError  # even with the right password
+    if not password_ok:
+        users.record_failed_login(session, user.id, now)
+        session.commit()
         raise InvalidCredentialsError
-    # The same error for both cases, so the answer does not say whether the email exists.
+    # The same error for every case, so the answer does not say whether the email exists.
 
     if user.two_factor_enabled:
+        # Not a full login yet: the failure count is reset only after the code. Otherwise
+        # someone with the password could reset it by logging in again, and guess codes
+        # without ever being locked out.
         # No real tokens yet: a stolen password alone must not open the account.
         return TwoFactorChallenge(
             mfa_token=create_mfa_token(user.id),
             expires_in=get_settings().mfa_token_minutes * 60,
         )
+    user.failed_logins = 0
     return _issue_tokens(session, user.id, PASSWORD_ONLY)
 
 
 def login_with_code(session: Session, mfa_token: str, code: str) -> Tokens:
     """Second login step: the MFA token from the password step, plus a 2FA code."""
+    now = datetime.now(UTC)
     try:
         user_id = decode_mfa_token(mfa_token)
-        two_factor.check_code(session, user_id, code)
-    except (InvalidTokenError, two_factor.InvalidCodeError):
+    except InvalidTokenError:
         raise InvalidTwoFactorLoginError from None
-    # The used code step and the new refresh token are committed together.
+    user = users.get_by_id(session, user_id)
+    if user is None or users.is_locked(user, now):
+        raise InvalidTwoFactorLoginError
+    try:
+        two_factor.check_code(session, user_id, code)
+    except two_factor.InvalidCodeError:
+        # Wrong codes count toward the lockout like wrong passwords: 6 digits are only a
+        # million choices, so unlimited guesses would find one.
+        users.record_failed_login(session, user_id, now)
+        session.commit()
+        raise InvalidTwoFactorLoginError from None
+    user.failed_logins = 0
+    # The used code step, the reset count and the new refresh token are committed together.
     return _issue_tokens(session, user_id, PASSWORD_AND_OTP)
 
 

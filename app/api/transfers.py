@@ -1,12 +1,13 @@
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import APIRouter, Header, status
+from fastapi import APIRouter, Depends, Header, status
 from fastapi.responses import JSONResponse
 
 from app.api.deps import CurrentUser, SessionDep
 from app.api.errors import ApiError
 from app.api.idempotency import IdempotencyKeyHeader, run_idempotent
+from app.api.rate_limits import limit_transfers
 from app.config import get_settings
 from app.models import Transfer
 from app.schemas.transfers import TransferRequest
@@ -30,7 +31,12 @@ def _mad(centimes: int) -> str:
     return f"{centimes // 100:,}.{centimes % 100:02d} MAD"
 
 
-@router.post("", status_code=status.HTTP_201_CREATED, response_model=TransferOut)
+@router.post(
+    "",
+    status_code=status.HTTP_201_CREATED,
+    response_model=TransferOut,
+    dependencies=[Depends(limit_transfers)],
+)
 def create_transfer(
     body: TransferRequest,
     user: CurrentUser,

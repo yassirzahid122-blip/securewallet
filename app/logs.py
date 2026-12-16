@@ -23,6 +23,8 @@ _SAFE_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 
 # Attributes every LogRecord has; anything else was passed with `extra=` and is logged too.
 _STANDARD = set(logging.makeLogRecord({}).__dict__) | {"message", "asctime", "request_id"}
+# Uvicorn adds a copy of its message with terminal colour codes: noise in JSON logs.
+_STANDARD.add("color_message")
 
 
 def new_request_id(incoming: str | None) -> str:

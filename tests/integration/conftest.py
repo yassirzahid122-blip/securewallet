@@ -1,7 +1,8 @@
-"""Integration tests run against a real PostgreSQL in a throwaway Docker container.
+"""Integration tests run against a real PostgreSQL and Redis in throwaway Docker containers.
 
-Testcontainers starts the container once per test run, our Alembic migrations build the
-schema in it (so the migrations are tested too), and every test starts from empty tables.
+Testcontainers starts the containers once per test run, our Alembic migrations build the
+schema (so the migrations are tested too), and every test starts from empty tables and
+an empty Redis.
 """
 
 import socket
@@ -19,10 +20,12 @@ from alembic.config import Config
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from testcontainers.community.postgres import PostgresContainer
+from testcontainers.community.redis import RedisContainer
 
 from app import db
 from app.config import get_settings
 from app.main import app
+from app.security.rate_limit import get_redis
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -31,12 +34,19 @@ def _clear_cached_settings() -> None:
     get_settings.cache_clear()
     db.get_engine.cache_clear()
     db.get_sessionmaker.cache_clear()
+    get_redis.cache_clear()
 
 
 @pytest.fixture(scope="session", autouse=True)
 def database() -> Iterator[None]:
-    with PostgresContainer("postgres:17-alpine", driver="psycopg") as postgres:
+    with (
+        PostgresContainer("postgres:17-alpine", driver="psycopg") as postgres,
+        RedisContainer("redis:8-alpine") as redis_container,
+    ):
         patch = pytest.MonkeyPatch()
+        redis_host = redis_container.get_container_host_ip()
+        redis_port = redis_container.get_exposed_port(6379)
+        patch.setenv("REDIS_URL", f"redis://{redis_host}:{redis_port}/0")
         patch.setenv("POSTGRES_HOST", postgres.get_container_host_ip())
         patch.setenv("POSTGRES_PORT", str(postgres.get_exposed_port(5432)))
         patch.setenv("POSTGRES_USER", postgres.username)
@@ -68,6 +78,7 @@ def empty_tables() -> Iterator[None]:
         )
         connection.execute(text("DELETE FROM wallets WHERE kind = 'user'"))
         connection.execute(text("DELETE FROM users"))
+    get_redis().flushdb()  # rate-limit counters start from zero in every test
 
 
 def _is_money_request(request: httpx.Request) -> bool:

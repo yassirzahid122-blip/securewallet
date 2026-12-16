@@ -7,10 +7,12 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app import db
+from app.config import get_settings
 
 Headers = dict[str, str]
 
@@ -45,6 +47,13 @@ def _open_wallet(client: TestClient, headers: Headers, deposit: int = 0) -> int:
     if deposit:
         client.post(f"/wallets/{wallet_id}/deposits", json={"amount": deposit}, headers=headers)
     return wallet_id
+
+
+@pytest.fixture(autouse=True)
+def no_transfer_rate_limit(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests fire hundreds of transfers from one user on purpose, to test locking.
+    The per-user rate limit would stop them first, so it is lifted here."""
+    monkeypatch.setattr(get_settings(), "transfers_per_minute", 10**6)
 
 
 def test_200_transfers_at_once_from_one_wallet_never_overdraw(

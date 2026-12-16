@@ -46,6 +46,13 @@ class Settings(BaseSettings):
     # Transfers of at least this many centimes need a 2FA code (500000 = 5,000.00 MAD).
     large_transfer_amount: int = 500_000
 
+    # Brute-force protection. Rate limits (Redis) count requests per IP or user per
+    # minute; the lockout (PostgreSQL) counts wrong passwords or codes per account.
+    login_attempts_per_minute: int = 10
+    transfers_per_minute: int = 30
+    max_failed_logins: int = 5
+    lockout_minutes: int = 15
+
     @field_validator("jwt_secret")
     @classmethod
     def jwt_secret_is_long(cls, value: SecretStr) -> SecretStr:

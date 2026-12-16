@@ -5,6 +5,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from app.api.deps import CurrentUser, SessionDep
 from app.api.errors import ApiError
+from app.api.rate_limits import limit_login, limit_two_factor_login
 from app.schemas.auth import (
     AccessTokenResponse,
     RefreshRequest,
@@ -30,7 +31,7 @@ def register(body: RegisterRequest, session: SessionDep) -> UserOut:
     return UserOut.model_validate(user)
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(limit_login)])
 def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()], session: SessionDep
 ) -> TokenResponse | TwoFactorChallengeResponse:
@@ -53,7 +54,7 @@ def login(
     return _token_response(result)
 
 
-@router.post("/login/2fa")
+@router.post("/login/2fa", dependencies=[Depends(limit_two_factor_login)])
 def login_two_factor(body: TwoFactorLoginRequest, session: SessionDep) -> TokenResponse:
     """Second login step for users with 2FA on."""
     try:

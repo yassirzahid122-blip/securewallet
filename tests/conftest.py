@@ -18,5 +18,7 @@ os.environ.update(
         "JWT_SECRET": "test-only-secret-that-is-long-enough-0123456789",
         "ACCESS_TOKEN_MINUTES": "15",
         "REFRESH_TOKEN_DAYS": "7",
+        # A fixed, valid Fernet key used only by tests.
+        "TOTP_ENCRYPTION_KEY": "dGVzdC1vbmx5LWtleS10aGF0LWlzLTMyLWJ5dGVzISE=",
     }
 )

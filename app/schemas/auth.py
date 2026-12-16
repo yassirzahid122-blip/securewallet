@@ -1,4 +1,9 @@
+from typing import Annotated, Literal
+
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+# Six digits, as authenticator apps show them.
+TotpCode = Annotated[str, Field(pattern=r"^[0-9]{6}$")]
 
 
 class RegisterRequest(BaseModel):
@@ -17,6 +22,7 @@ class UserOut(BaseModel):
 
     id: int
     email: str
+    two_factor_enabled: bool
 
 
 class TokenResponse(BaseModel):
@@ -34,3 +40,31 @@ class AccessTokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"  # noqa: S105  # the OAuth2 token kind, not a secret
     expires_in: int
+
+
+class TwoFactorChallengeResponse(BaseModel):
+    """Returned by /auth/login when the user has 2FA on: send a code to /auth/login/2fa."""
+
+    two_factor_required: Literal[True] = True
+    mfa_token: str
+    expires_in: int
+
+
+class TwoFactorLoginRequest(BaseModel):
+    mfa_token: str = Field(min_length=1, max_length=1000)
+    code: TotpCode
+
+
+class TwoFactorSetupResponse(BaseModel):
+    secret: str  # for typing into the app by hand when the QR code can't be scanned
+    otpauth_uri: str
+    qr_code_svg: str
+
+
+class TwoFactorCodeRequest(BaseModel):
+    code: TotpCode
+
+
+class TwoFactorDisableRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    code: TotpCode

@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, func
+from sqlalchemy import BigInteger, DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -14,7 +14,18 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True)
     # Only the Argon2 hash is stored, never the password itself.
     password_hash: Mapped[str] = mapped_column(String(255))
+    # Two-factor login. The secret is stored encrypted (see app/security/totp.py). It is
+    # saved at setup, but 2FA is on only once totp_enabled_at is set, after the user has
+    # proved with a first code that their app has it.
+    totp_secret: Mapped[str | None] = mapped_column(String(255))
+    totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The time step of the last accepted code: a code is refused unless it is newer.
+    totp_last_step: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @property
+    def two_factor_enabled(self) -> bool:
+        return self.totp_enabled_at is not None
 
 
 class RefreshToken(Base):

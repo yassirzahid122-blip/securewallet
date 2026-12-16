@@ -6,9 +6,12 @@ import pytest
 from app.config import get_settings
 from app.security.tokens import (
     ALGORITHM,
+    PASSWORD_AND_OTP,
     InvalidTokenError,
     create_access_token,
+    create_mfa_token,
     decode_access_token,
+    decode_mfa_token,
     hash_refresh_token,
     new_refresh_token,
 )
@@ -19,7 +22,28 @@ def _secret() -> str:
 
 
 def test_access_token_round_trip() -> None:
-    assert decode_access_token(create_access_token(42)) == 42
+    claims = decode_access_token(create_access_token(42))
+
+    assert claims.user_id == 42
+    assert claims.amr == ("pwd",)
+    assert not claims.used_two_factor
+
+
+def test_access_token_records_a_two_factor_login() -> None:
+    assert decode_access_token(create_access_token(42, PASSWORD_AND_OTP)).used_two_factor
+
+
+def test_mfa_and_access_tokens_cannot_stand_in_for_each_other() -> None:
+    assert decode_mfa_token(create_mfa_token(7)) == 7
+    with pytest.raises(InvalidTokenError):
+        decode_access_token(create_mfa_token(7))  # a password alone gives no access
+    with pytest.raises(InvalidTokenError):
+        decode_mfa_token(create_access_token(7))
+
+
+def test_mfa_token_expires_after_5_minutes() -> None:
+    with pytest.raises(InvalidTokenError):
+        decode_mfa_token(create_mfa_token(7, now=datetime.now(UTC) - timedelta(minutes=6)))
 
 
 def test_access_token_expires_after_15_minutes() -> None:

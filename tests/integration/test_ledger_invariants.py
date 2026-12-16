@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app import db
+from app.config import get_settings
 
 Headers = dict[str, str]
 USERS = 5
@@ -23,6 +24,13 @@ OPERATIONS = 150
 def _sql(query: str) -> list[tuple[int, ...]]:
     with db.get_engine().connect() as connection:
         return [tuple(row) for row in connection.execute(text(query)).all()]
+
+
+@pytest.fixture(autouse=True)
+def no_two_factor_threshold(monkeypatch: pytest.MonkeyPatch) -> None:
+    """This test is about the ledger. Moving a whole balance can pass the 2FA threshold
+    for large transfers, which has its own tests, so it is lifted out of the way here."""
+    monkeypatch.setattr(get_settings(), "large_transfer_amount", 10**12)
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])

@@ -7,6 +7,7 @@ code runs on a laptop, in CI and in production with different values.
 from functools import lru_cache
 from typing import Literal
 
+from cryptography.fernet import Fernet
 from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import URL
@@ -35,12 +36,32 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr
     access_token_minutes: int = 15
     refresh_token_days: int = 7
+    # Lifetime of the token that sits between the password step and the 2FA code step.
+    mfa_token_minutes: int = 5
+
+    # Encrypts users' 2FA secrets in the database (a Fernet key). A stolen copy of the
+    # database alone cannot then produce valid codes.
+    totp_encryption_key: SecretStr
+    totp_issuer: str = "SecureWallet"
+    # Transfers of at least this many centimes need a 2FA code (500000 = 5,000.00 MAD).
+    large_transfer_amount: int = 500_000
 
     @field_validator("jwt_secret")
     @classmethod
     def jwt_secret_is_long(cls, value: SecretStr) -> SecretStr:
         if len(value.get_secret_value()) < 32:
             raise ValueError("JWT_SECRET must be at least 32 characters")
+        return value
+
+    @field_validator("totp_encryption_key")
+    @classmethod
+    def totp_key_is_a_fernet_key(cls, value: SecretStr) -> SecretStr:
+        try:
+            Fernet(value.get_secret_value())
+        except ValueError:
+            raise ValueError(
+                "TOTP_ENCRYPTION_KEY must be a Fernet key: 32 random bytes, url-safe base64"
+            ) from None
         return value
 
     @property

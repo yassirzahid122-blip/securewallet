@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api import auth, errors, health, transfers, wallets
+from app.api import auth, errors, health, transfers, two_factor, wallets
 from app.logs import setup_logging
 
 
@@ -14,6 +14,7 @@ def create_app() -> FastAPI:
     errors.install(app)
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(two_factor.router)
     app.include_router(wallets.router)
     app.include_router(transfers.router)
     return app

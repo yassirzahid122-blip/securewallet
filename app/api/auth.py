@@ -10,6 +10,8 @@ from app.schemas.auth import (
     RefreshRequest,
     RegisterRequest,
     TokenResponse,
+    TwoFactorChallengeResponse,
+    TwoFactorLoginRequest,
     UserOut,
 )
 from app.services import auth
@@ -31,10 +33,14 @@ def register(body: RegisterRequest, session: SessionDep) -> UserOut:
 @router.post("/login")
 def login(
     form: Annotated[OAuth2PasswordRequestForm, Depends()], session: SessionDep
-) -> TokenResponse:
-    """Log in with the email in the `username` field (OAuth2 form, used by Swagger)."""
+) -> TokenResponse | TwoFactorChallengeResponse:
+    """Log in with the email in the `username` field (OAuth2 form, used by Swagger).
+
+    With 2FA on, the answer is a challenge instead of tokens: send its `mfa_token` and a
+    code from your authenticator app to `POST /auth/login/2fa`.
+    """
     try:
-        tokens = auth.login(session, form.username.lower(), form.password)
+        result = auth.login(session, form.username.lower(), form.password)
     except auth.InvalidCredentialsError:
         raise ApiError(
             status.HTTP_401_UNAUTHORIZED,
@@ -42,6 +48,26 @@ def login(
             "Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         ) from None
+    if isinstance(result, auth.TwoFactorChallenge):
+        return TwoFactorChallengeResponse(mfa_token=result.mfa_token, expires_in=result.expires_in)
+    return _token_response(result)
+
+
+@router.post("/login/2fa")
+def login_two_factor(body: TwoFactorLoginRequest, session: SessionDep) -> TokenResponse:
+    """Second login step for users with 2FA on."""
+    try:
+        tokens = auth.login_with_code(session, body.mfa_token, body.code)
+    except auth.InvalidTwoFactorLoginError:
+        raise ApiError(
+            status.HTTP_401_UNAUTHORIZED,
+            "invalid_two_factor_code",
+            "Invalid or expired code",
+        ) from None
+    return _token_response(tokens)
+
+
+def _token_response(tokens: auth.Tokens) -> TokenResponse:
     return TokenResponse(
         access_token=tokens.access_token,
         refresh_token=tokens.refresh_token,

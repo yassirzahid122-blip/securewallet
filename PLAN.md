@@ -113,7 +113,7 @@ Done when the load test shows zero balance errors and you have written down the 
 
 ### Phase 3 — Security (weeks 4–5)
 
-- [ ] Two-factor login with pyotp: QR code setup, codes required at login and for large transfers
+- [x] Two-factor login with pyotp: QR code setup, codes required at login and for large transfers
 - [ ] Rate limits in Redis (login, transfers) and account lockout after 5 failed logins
 - [ ] Refresh token rotation and revocation on logout and password change
 - [ ] Audit log for logins, transfers and settings changes, insert-only at the database level

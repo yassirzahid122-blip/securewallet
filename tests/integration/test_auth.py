@@ -27,7 +27,7 @@ def test_register_returns_the_user_without_the_password(client: TestClient) -> N
     response = _register(client)
 
     assert response.status_code == 201
-    assert set(response.json()) == {"id", "email"}
+    assert set(response.json()) == {"id", "email", "two_factor_enabled"}
     assert response.json()["email"] == "ali@example.com"
 
 

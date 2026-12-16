@@ -4,11 +4,14 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
+    "cryptography>=51.0.1",
     "fastapi[standard]>=0.168.1",
     "psycopg[binary]>=3.3.10",
     "pwdlib[argon2]>=0.4.2",
     "pydantic-settings>=2.16.4",
     "pyjwt>=2.15.1",
+    "pyotp>=2.12.5",
+    "qrcode>=8.3",
     "redis>=8.2.1",
     "sqlalchemy>=2.1.10",
 ]
@@ -20,6 +23,7 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.7",
     "testcontainers[postgres]>=4.15.0",
+    "types-qrcode>=8.2.0.20261216",
 ]
 
 [tool.ruff]

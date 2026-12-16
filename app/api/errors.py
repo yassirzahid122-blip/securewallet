@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.logs import new_request_id, request_id_var
+from app.security.audit import Client, client_var
 
 access_log = logging.getLogger("securewallet.access")
 error_log = logging.getLogger("securewallet.errors")
@@ -98,6 +99,12 @@ async def _request_context(
     """Give the request an ID, log one access line, and turn crashes into clean 500s."""
     request_id = new_request_id(request.headers.get("X-Request-ID"))
     token = request_id_var.set(request_id)
+    client_token = client_var.set(
+        Client(
+            ip=request.client.host if request.client else None,
+            user_agent=request.headers.get("User-Agent"),
+        )
+    )
     started = time.perf_counter()
     try:
         try:
@@ -126,6 +133,7 @@ async def _request_context(
         return response
     finally:
         request_id_var.reset(token)
+        client_var.reset(client_token)
 
 
 def install(app: FastAPI) -> None:

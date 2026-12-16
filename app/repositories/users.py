@@ -69,17 +69,17 @@ def end_all_sessions(session: Session, user_id: int, now: datetime, reason: str)
     )
 
 
-def record_failed_login(session: Session, user_id: int, now: datetime) -> None:
+def record_failed_login(session: Session, user_id: int, now: datetime) -> bool:
     """Count one wrong password or code; the one that reaches the limit locks the account.
 
     A single UPDATE that does the arithmetic in PostgreSQL, rather than reading the count
     in Python and writing it back: with parallel attempts, a read-then-write would let
     two requests read 3 and both write 4, losing a failure. Here each UPDATE waits for
-    the row and works on the latest value.
+    the row and works on the latest value. Returns True if this failure locked the account.
     """
     settings = get_settings()
     reaches_limit = User.failed_logins + 1 >= settings.max_failed_logins
-    session.execute(
+    new_count = session.scalar(
         update(User)
         .where(User.id == user_id)
         .values(
@@ -90,7 +90,9 @@ def record_failed_login(session: Session, user_id: int, now: datetime) -> None:
                 else_=User.locked_until,
             ),
         )
+        .returning(User.failed_logins)
     )
+    return new_count == 0  # the count restarts at 0 exactly when the lock is set
 
 
 def is_locked(user: User, now: datetime) -> bool:

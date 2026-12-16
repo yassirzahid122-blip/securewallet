@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.models import RefreshToken, User
 from app.repositories import users
+from app.security import audit
 from app.security.passwords import hash_password, verify_against_dummy, verify_password
 from app.security.tokens import (
     PASSWORD_AND_OTP,
@@ -82,6 +83,8 @@ def register(session: Session, email: str, password: str) -> User:
     user = User(email=email, password_hash=hash_password(password))
     session.add(user)
     try:
+        session.flush()  # gives the user its id, for the audit entry
+        audit.record(session, "user.registered", user.id)
         session.commit()
     except IntegrityError as error:
         # Two sign-ups with the same email at the same moment: the unique index wins.
@@ -95,28 +98,41 @@ def login(session: Session, email: str, password: str) -> Tokens | TwoFactorChal
     user = users.get_by_email(session, email)
     if user is None:
         verify_against_dummy(password)
+        audit.record(session, "login.failed", None, {"email": email, "reason": "unknown_email"})
+        session.commit()
         raise InvalidCredentialsError
     password_ok = verify_password(password, user.password_hash)
     # The lock is checked after hashing, so a locked account answers just as slowly.
     if users.is_locked(user, now):
+        audit.record(session, "login.refused_locked", user.id)
+        session.commit()
         raise AccountLockedError  # even with the right password
     if not password_ok:
-        users.record_failed_login(session, user.id, now)
-        session.commit()
+        _count_failure(session, user.id, now, "login.failed", "wrong_password")
         raise InvalidCredentialsError
     # The same error for every case, so the answer does not say whether the email exists.
 
     if user.two_factor_enabled:
-        # Not a full login yet: the failure count is reset only after the code. Otherwise
-        # someone with the password could reset it by logging in again, and guess codes
-        # without ever being locked out.
-        # No real tokens yet: a stolen password alone must not open the account.
+        # No real tokens yet: a stolen password alone must not open the account. And the
+        # failure count is reset only after the code, or someone with the password could
+        # reset it by logging in again, and guess codes without ever being locked out.
+        audit.record(session, "login.password_verified", user.id)
+        session.commit()
         return TwoFactorChallenge(
             mfa_token=create_mfa_token(user.id),
             expires_in=get_settings().mfa_token_minutes * 60,
         )
     user.failed_logins = 0
+    audit.record(session, "login.succeeded", user.id, {"amr": list(PASSWORD_ONLY)})
     return _issue_tokens(session, user, PASSWORD_ONLY)
+
+
+def _count_failure(session: Session, user_id: int, now: datetime, action: str, reason: str) -> None:
+    locked_now = users.record_failed_login(session, user_id, now)
+    audit.record(session, action, user_id, {"reason": reason})
+    if locked_now:
+        audit.record(session, "account.locked", user_id)
+    session.commit()
 
 
 def login_with_code(session: Session, mfa_token: str, code: str) -> Tokens:
@@ -127,17 +143,21 @@ def login_with_code(session: Session, mfa_token: str, code: str) -> Tokens:
     except InvalidTokenError:
         raise InvalidTwoFactorLoginError from None
     user = users.get_by_id(session, user_id)
-    if user is None or users.is_locked(user, now):
+    if user is None:
+        raise InvalidTwoFactorLoginError
+    if users.is_locked(user, now):
+        audit.record(session, "login.refused_locked", user_id)
+        session.commit()
         raise InvalidTwoFactorLoginError
     try:
         two_factor.check_code(session, user_id, code)
     except two_factor.InvalidCodeError:
         # Wrong codes count toward the lockout like wrong passwords: 6 digits are only a
         # million choices, so unlimited guesses would find one.
-        users.record_failed_login(session, user_id, now)
-        session.commit()
+        _count_failure(session, user_id, now, "login.failed", "wrong_two_factor_code")
         raise InvalidTwoFactorLoginError from None
     user.failed_logins = 0
+    audit.record(session, "login.succeeded", user_id, {"amr": list(PASSWORD_AND_OTP)})
     # The used code step, the reset count and the new refresh token are committed together.
     return _issue_tokens(session, user, PASSWORD_AND_OTP)
 
@@ -174,6 +194,7 @@ def refresh(session: Session, refresh_token: str) -> Tokens:
         old = users.find_refresh_token(session, token_hash)
         if old is not None and old.revoked_reason == "rotated":
             users.end_all_sessions(session, old.user_id, now, "reuse_detected")
+            audit.record(session, "token.reuse_detected", old.user_id)
             session.commit()
             log.warning("refresh token reuse detected", extra={"user_id": old.user_id})
             raise RefreshTokenReuseError
@@ -192,10 +213,12 @@ def logout(session: Session, user_id: int, refresh_token: str | None, all_device
     now = datetime.now(UTC)
     if all_devices:
         users.end_all_sessions(session, user_id, now, "logout_all")
+        audit.record(session, "logout.all_devices", user_id)
     elif refresh_token is not None:
         users.revoke_refresh_token(
             session, user_id, hash_refresh_token(refresh_token), now, "logout"
         )
+        audit.record(session, "logout", user_id)
     session.commit()
 
 
@@ -212,8 +235,8 @@ def change_password(
     if user is None:
         raise WrongPasswordError
     if not verify_password(current_password, user.password_hash):
-        users.record_failed_login(session, user_id, now)  # guesses count toward the lockout
-        session.commit()
+        # Guesses count toward the lockout.
+        _count_failure(session, user_id, now, "password.change_failed", "wrong_password")
         raise WrongPasswordError
     if user.two_factor_enabled:
         if code is None:
@@ -222,10 +245,13 @@ def change_password(
         try:
             two_factor.check_code(session, user_id, code)
         except two_factor.InvalidCodeError:
+            audit.record(session, "password.change_failed", user_id, {"reason": "wrong_code"})
+            session.commit()
             raise InvalidTwoFactorCodeError from None
     user.password_hash = hash_password(new_password)
     # Whoever had the old password may hold sessions: they all end with it.
     users.end_all_sessions(session, user_id, now, "password_change")
+    audit.record(session, "password.changed", user_id)
     session.commit()
 
 

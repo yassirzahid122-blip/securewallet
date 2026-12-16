@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Transfer
 from app.repositories import wallets as wallet_repo
+from app.security import audit
 from app.services import wallets
 from app.services.ledger import record_movement
 
@@ -77,6 +78,17 @@ def transfer(
             from_wallet_id=source.id,
             to_wallet_id=destination.id,
             amount=amount,
+        )
+        audit.record(
+            session,
+            "transfer.created",
+            user_id,
+            {
+                "transfer_id": movement.id,
+                "from_wallet_id": source.id,
+                "to_wallet_id": destination.id,
+                "amount": amount,
+            },
         )
         if before_commit is not None:
             before_commit(movement)

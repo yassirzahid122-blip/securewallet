@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Transfer, Wallet
 from app.repositories import wallets
+from app.security import audit
 from app.services.ledger import record_movement
 
 
@@ -44,6 +45,8 @@ def create(session: Session, user_id: int, currency: str) -> WalletView:
     wallet = Wallet(user_id=user_id, currency=currency)
     session.add(wallet)
     try:
+        session.flush()  # gives the wallet its id, for the audit entry
+        audit.record(session, "wallet.created", user_id, {"wallet_id": wallet.id})
         session.commit()
     except IntegrityError as error:
         session.rollback()
@@ -104,6 +107,12 @@ def deposit(
         from_wallet_id=system_wallet.id,
         to_wallet_id=locked.id,
         amount=amount,
+    )
+    audit.record(
+        session,
+        "deposit.created",
+        user_id,
+        {"transfer_id": transfer.id, "wallet_id": locked.id, "amount": amount},
     )
     if before_commit is not None:
         before_commit(transfer)

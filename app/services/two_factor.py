@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from sqlalchemy.orm import Session
 
 from app.models import User
-from app.security import totp
+from app.security import audit, totp
 from app.security.passwords import verify_password
 
 
@@ -66,6 +66,7 @@ def start_setup(session: Session, user_id: int) -> Setup:
         secret = totp.new_secret()
         user.totp_secret = totp.encrypt_secret(secret)
         user.totp_last_step = None
+        audit.record(session, "two_factor.setup_started", user_id)
     except Exception:
         session.rollback()
         raise
@@ -88,6 +89,7 @@ def enable(session: Session, user_id: int, code: str) -> None:
             raise TwoFactorNotStartedError
         _accept_code(user, code)
         user.totp_enabled_at = datetime.now(UTC)
+        audit.record(session, "two_factor.enabled", user_id)
     except Exception:
         session.rollback()
         raise
@@ -106,6 +108,13 @@ def disable(session: Session, user_id: int, password: str, code: str) -> None:
         user.totp_secret = None
         user.totp_enabled_at = None
         user.totp_last_step = None
+        audit.record(session, "two_factor.disabled", user_id)
+    except (WrongPasswordError, InvalidCodeError):
+        session.rollback()
+        # Someone holding the session tried to switch 2FA off and failed: worth a record.
+        audit.record(session, "two_factor.disable_failed", user_id)
+        session.commit()
+        raise
     except Exception:
         session.rollback()
         raise

@@ -98,7 +98,7 @@ Done when `docker compose up` starts everything and `/docs` shows Swagger.
 - [x] Create a wallet, deposit (simulated, no real bank), view balance and history
 - [x] Transfers between wallets with the double-entry ledger, amounts in centimes
 - [x] Row locks in a fixed order; insufficient funds and same-wallet transfers rejected
-- [ ] Unit tests for the ledger rules, integration tests with Testcontainers
+- [x] Unit tests for the ledger rules, integration tests with Testcontainers
 
 Done when a test proves that after any set of transfers the ledger sums to the total deposited.
 

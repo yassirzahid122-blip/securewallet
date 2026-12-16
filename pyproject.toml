@@ -39,8 +39,9 @@ select = [
 
 [tool.ruff.lint.per-file-ignores]
 # assert is how pytest checks things; it is only unsafe in production code.
-# Tests also use fake passwords on purpose (S105, S106).
-"tests/**" = ["S101", "S105", "S106"]
+# Tests also use fake passwords on purpose (S105, S106), and seeded, repeatable random
+# numbers (S311); the app itself uses `secrets` for anything that must be unguessable.
+"tests/**" = ["S101", "S105", "S106", "S311"]
 
 [tool.mypy]
 python_version = "3.12"

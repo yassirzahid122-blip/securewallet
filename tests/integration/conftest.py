@@ -4,9 +4,11 @@ Testcontainers starts the container once per test run, our Alembic migrations bu
 schema in it (so the migrations are tested too), and every test starts from empty tables.
 """
 
+import uuid
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -55,13 +57,38 @@ def empty_tables() -> Iterator[None]:
     """
     yield
     with db.get_engine().begin() as connection:
-        connection.execute(text("TRUNCATE ledger_entries, transfers, refresh_tokens"))
+        connection.execute(
+            text("TRUNCATE ledger_entries, transfers, refresh_tokens, idempotency_keys")
+        )
         connection.execute(text("DELETE FROM wallets WHERE kind = 'user'"))
         connection.execute(text("DELETE FROM users"))
 
 
+def _is_money_request(request: httpx.Request) -> bool:
+    path = request.url.path
+    return request.method == "POST" and (path == "/transfers" or path.endswith("/deposits"))
+
+
+def _add_idempotency_key(request: httpx.Request) -> None:
+    if _is_money_request(request) and "Idempotency-Key" not in request.headers:
+        request.headers["Idempotency-Key"] = str(uuid.uuid4())
+
+
 @pytest.fixture
 def client() -> TestClient:
+    """A test client that gives every money request a fresh Idempotency-Key.
+
+    Most tests are about money rules, not retries, so each deposit or transfer they make
+    is a new payment. Tests about idempotency set the header themselves, and it is kept.
+    """
+    test_client = TestClient(app)
+    test_client.event_hooks["request"].append(_add_idempotency_key)
+    return test_client
+
+
+@pytest.fixture
+def bare_client() -> TestClient:
+    """A test client that adds nothing, to test requests without an Idempotency-Key."""
     return TestClient(app)
 
 

@@ -1,5 +1,7 @@
 """Money transfers between two user wallets."""
 
+from collections.abc import Callable
+
 from sqlalchemy.orm import Session
 
 from app.models import Transfer
@@ -25,12 +27,18 @@ class InsufficientFundsError(Exception):
 
 
 def transfer(
-    session: Session, user_id: int, from_wallet_id: int, to_wallet_id: int, amount: int
+    session: Session,
+    user_id: int,
+    from_wallet_id: int,
+    to_wallet_id: int,
+    amount: int,
+    before_commit: Callable[[Transfer], None] | None = None,
 ) -> Transfer:
     """Move `amount` centimes from one of the user's wallets to another user wallet.
 
-    Everything happens in one database transaction: the transfer row and its two ledger
-    entries are saved together, or not at all.
+    Everything happens in one database transaction: the transfer row, its two ledger
+    entries and whatever `before_commit` adds (the idempotency key) are saved together,
+    or not at all.
     """
     if from_wallet_id == to_wallet_id:
         raise SameWalletError
@@ -67,6 +75,8 @@ def transfer(
             to_wallet_id=destination.id,
             amount=amount,
         )
+        if before_commit is not None:
+            before_commit(movement)
     except Exception:
         session.rollback()  # releases the locks; nothing was written
         raise

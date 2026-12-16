@@ -1,19 +1,41 @@
 from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import JSONResponse
 
 from app.api.deps import CurrentUser, SessionDep
+from app.api.idempotency import IdempotencyKeyHeader, run_idempotent
 from app.schemas.transfers import TransferRequest
 from app.schemas.wallets import TransferOut
-from app.services import transfers, wallets
+from app.services import idempotency, transfers, wallets
 
 router = APIRouter(prefix="/transfers", tags=["transfers"])
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
-def create_transfer(body: TransferRequest, user: CurrentUser, session: SessionDep) -> TransferOut:
-    """Send money from one of your wallets to another user's wallet."""
+@router.post("", status_code=status.HTTP_201_CREATED, response_model=TransferOut)
+def create_transfer(
+    body: TransferRequest,
+    user: CurrentUser,
+    session: SessionDep,
+    idempotency_key: IdempotencyKeyHeader,
+) -> JSONResponse:
+    """Send money from one of your wallets to another user's wallet.
+
+    Retrying with the same `Idempotency-Key` returns the first response and moves no money.
+    """
+    request_hash = idempotency.fingerprint("POST", "/transfers", body.model_dump(mode="json"))
     try:
-        movement = transfers.transfer(
-            session, user.id, body.from_wallet_id, body.to_wallet_id, body.amount
+        return run_idempotent(
+            session,
+            user.id,
+            idempotency_key,
+            request_hash,
+            lambda save_key: transfers.transfer(
+                session,
+                user.id,
+                body.from_wallet_id,
+                body.to_wallet_id,
+                body.amount,
+                before_commit=save_key,
+            ),
         )
     except transfers.SameWalletError:
         raise HTTPException(
@@ -31,4 +53,3 @@ def create_transfer(body: TransferRequest, user: CurrentUser, session: SessionDe
         ) from None
     except transfers.InsufficientFundsError:
         raise HTTPException(status.HTTP_409_CONFLICT, "Insufficient funds") from None
-    return TransferOut.model_validate(movement)

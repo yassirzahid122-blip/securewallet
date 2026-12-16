@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -74,8 +75,18 @@ def list_for_user(session: Session, user_id: int) -> list[WalletView]:
     ]
 
 
-def deposit(session: Session, user_id: int, wallet_id: int, amount: int) -> Transfer:
-    """Simulated deposit: money arrives from the system wallet (no real bank here)."""
+def deposit(
+    session: Session,
+    user_id: int,
+    wallet_id: int,
+    amount: int,
+    before_commit: Callable[[Transfer], None] | None = None,
+) -> Transfer:
+    """Simulated deposit: money arrives from the system wallet (no real bank here).
+
+    `before_commit` runs inside the transaction, so what it adds (the idempotency key)
+    is saved together with the deposit, or not at all.
+    """
     wallet = get_owned(session, user_id, wallet_id)
     system_wallet = wallets.get_system_wallet(session, wallet.currency)
 
@@ -94,6 +105,8 @@ def deposit(session: Session, user_id: int, wallet_id: int, amount: int) -> Tran
         to_wallet_id=locked.id,
         amount=amount,
     )
+    if before_commit is not None:
+        before_commit(transfer)
     session.commit()  # the transfer and both entries are saved together, or not at all
     return transfer
 

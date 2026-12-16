@@ -1,8 +1,10 @@
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
+from fastapi.responses import JSONResponse
 
 from app.api.deps import CurrentUser, SessionDep
+from app.api.idempotency import IdempotencyKeyHeader, run_idempotent
 from app.schemas.wallets import (
     DepositRequest,
     HistoryItemOut,
@@ -10,7 +12,7 @@ from app.schemas.wallets import (
     WalletCreate,
     WalletOut,
 )
-from app.services import wallets
+from app.services import idempotency, wallets
 from app.services.wallets import WalletView
 
 router = APIRouter(prefix="/wallets", tags=["wallets"])
@@ -48,18 +50,37 @@ def get_wallet(wallet_id: int, user: CurrentUser, session: SessionDep) -> Wallet
         raise _not_found() from None
 
 
-@router.post("/{wallet_id}/deposits", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/{wallet_id}/deposits", status_code=status.HTTP_201_CREATED, response_model=TransferOut
+)
 def deposit(
-    wallet_id: int, body: DepositRequest, user: CurrentUser, session: SessionDep
-) -> TransferOut:
-    """Simulated deposit (no real bank): adds money to your wallet."""
+    wallet_id: int,
+    body: DepositRequest,
+    user: CurrentUser,
+    session: SessionDep,
+    idempotency_key: IdempotencyKeyHeader,
+) -> JSONResponse:
+    """Simulated deposit (no real bank): adds money to your wallet.
+
+    Retrying with the same `Idempotency-Key` returns the first response and adds nothing.
+    """
+    request_hash = idempotency.fingerprint(
+        "POST", f"/wallets/{wallet_id}/deposits", body.model_dump(mode="json")
+    )
     try:
-        transfer = wallets.deposit(session, user.id, wallet_id, body.amount)
+        return run_idempotent(
+            session,
+            user.id,
+            idempotency_key,
+            request_hash,
+            lambda save_key: wallets.deposit(
+                session, user.id, wallet_id, body.amount, before_commit=save_key
+            ),
+        )
     except wallets.WalletNotFoundError:
         raise _not_found() from None
     except wallets.WalletNotActiveError:
         raise HTTPException(status.HTTP_409_CONFLICT, "Wallet is not active") from None
-    return TransferOut.model_validate(transfer)
 
 
 @router.get("/{wallet_id}/history")

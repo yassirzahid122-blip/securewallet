@@ -20,7 +20,7 @@ Reviewed at the end of Phase 3 (Dec 16, 2026).
 | API5 | Broken Function Level Authorization | Handled, tested |
 | API6 | Unrestricted Access to Sensitive Business Flows | Handled for payments; sign-up has no CAPTCHA or email check |
 | API7 | Server Side Request Forgery | Not exposed: the API fetches no URLs |
-| API8 | Security Misconfiguration | Partly; production hardening is Phase 4 |
+| API8 | Security Misconfiguration | Handled, tested; Swagger public on purpose |
 | API9 | Improper Inventory Management | Handled for one version; no versioning yet |
 | API10 | Unsafe Consumption of APIs | Not exposed: no third-party APIs; dependencies pinned |
 
@@ -129,7 +129,7 @@ Reviewed at the end of Phase 3 (Dec 16, 2026).
 - `docs/load-test-results.md`: 500 transfers at once.
 
 **Open:**
-- No limit on request body size in the app. A reverse proxy or load balancer should cap it (Phase 4).
+- No limit on request body size in the app. A middleware that refuses large bodies early would be a cheap addition.
 - The rate limits **fail open** if Redis is down, by design. The PostgreSQL lockout keeps protecting passwords, but transfers then rely on the fraud rules alone.
 
 ## API5 · Broken Function Level Authorization
@@ -197,21 +197,24 @@ Reviewed at the end of Phase 3 (Dec 16, 2026).
   - Passwords and keys are `SecretStr`, hidden in logs.
 - **Errors:** one JSON shape with a code and a request ID. A crash answers a plain 500, with the traceback in the server log only.
 - **Logs:** query strings are never logged (they can carry tokens), and passwords and codes never reach the audit log.
-- **Network:** Docker ports are bound to `127.0.0.1`, so nothing is reachable from the local network.
+- **Network (local):** Docker ports are bound to `127.0.0.1`, so nothing is reachable from the local network.
 - **Cross-origin access:** no CORS middleware, so browsers block cross-origin calls by default.
 - **Database:** the ledger and the audit log are insert-only, enforced by PostgreSQL triggers.
+- **Production (Phase 4):**
+  - The image runs as a non-root user that can't change the code, without `--reload` or dev tools.
+  - Every response carries `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and a CSP that allows nothing (except on the Swagger page, which loads its scripts from a CDN). Production adds HSTS.
+  - Behind Render's proxy, the client IP is read from the right end of `X-Forwarded-For`, so a forged header can't pick the IP the rate limits count.
+  - CI runs Ruff, mypy, Bandit, pip-audit and every test on each push, with actions pinned to commit SHAs and a read-only token.
 
 **Tests:**
 - `tests/unit/test_config.py`.
+- `tests/unit/test_security_headers.py` and `tests/unit/test_client_ip.py`.
 - `test_errors_and_logs.py`: a crash leaks no internals.
 - `test_audit_log.py`: the database refuses UPDATE, DELETE and TRUNCATE.
 
-**Open (Phase 4, delivery):**
-- Swagger (`/docs`) is served in every environment. Hide it or protect it in production.
-- No security headers yet (HSTS, `X-Content-Type-Options`, a CSP for the docs page). Add them at the proxy or as middleware.
-- HTTPS is expected to end at a proxy, and Uvicorn needs `--proxy-headers` with a trusted `--forwarded-allow-ips`, so client IPs (rate limits, audit log) are real.
-- The app connects as the database owner. A separate role with only the grants it needs would be a second line behind the triggers.
-- The dev image runs with `--reload`. The production image must not, and should run as a non-root user.
+**Open:**
+- Swagger (`/docs`) stays public on purpose: this is a demo API for recruiters, and the page only describes what the API already exposes. A real service would hide it or put it behind a login.
+- The app connects to Neon as the database owner. A separate role with only the grants it needs would be a second line behind the triggers.
 
 ## API9 · Improper Inventory Management
 

@@ -19,6 +19,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.logs import new_request_id, request_id_var
 from app.security.audit import Client, client_var
+from app.security.client_ip import client_ip
 
 access_log = logging.getLogger("securewallet.access")
 error_log = logging.getLogger("securewallet.errors")
@@ -111,7 +112,7 @@ async def _request_context(
     token = request_id_var.set(request_id)
     client_token = client_var.set(
         Client(
-            ip=request.client.host if request.client else None,
+            ip=client_ip(request),
             user_agent=request.headers.get("User-Agent"),
         )
     )

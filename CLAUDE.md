@@ -31,6 +31,7 @@ Python 3.12+, uv, FastAPI, Pydantic, PostgreSQL, SQLAlchemy 2.0, Alembic, Redis,
 
 - First time: copy `.env.example` to `.env` and set a password (on this machine `POSTGRES_PORT=5433`, because a local PostgreSQL already uses 5432)
 - Start everything: `docker compose up` (API on http://localhost:8000, Swagger at `/docs`)
+- Production image: `docker build -t securewallet .` (deploy steps in `docs/deploy.md`)
 - Start only the database and Redis: `docker compose up -d db redis`
 - Run the tests: `uv run pytest`
 - Lint, format check and type-check: `uv run ruff check . && uv run ruff format --check . && uv run mypy app`

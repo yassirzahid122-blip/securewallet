@@ -47,10 +47,9 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ.get(\"PORT\", \"8000\")}/health', timeout=4)"]
 
-# Migrate, then serve. No --reload. Most hosts choose the port with $PORT.
-# - Uvicorn reads WEB_CONCURRENCY for the number of worker processes (default 1).
-# - --proxy-headers takes the client IP from X-Forwarded-For, but only from the proxies
-#   listed in FORWARDED_ALLOW_IPS (default 127.0.0.1): set it to the host's proxy, or '*'
-#   when only the host's proxy can reach the container. Otherwise every request seems to
-#   come from the proxy, and the per-IP rate limits would treat all users as one.
-CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --no-access-log"]
+# Migrate, then serve. No --reload. Most hosts choose the port with $PORT, and Uvicorn
+# reads WEB_CONCURRENCY for the number of worker processes (default 1).
+# --no-proxy-headers: the app reads the client IP itself (app/security/client_ip.py,
+# TRUSTED_PROXY_HOPS), counting from the right of X-Forwarded-For. Uvicorn told to trust
+# every proxy would take the leftmost entry instead, which any client can forge.
+CMD ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000} --no-proxy-headers --no-access-log"]

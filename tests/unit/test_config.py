@@ -41,3 +41,36 @@ def test_missing_required_setting_fails(monkeypatch: pytest.MonkeyPatch) -> None
 
     with pytest.raises(ValueError):
         Settings(_env_file=None)  # type: ignore[call-arg]
+
+
+def test_database_url_can_be_one_connection_string(monkeypatch: pytest.MonkeyPatch) -> None:
+    # What Neon or Render hand out: no driver in the scheme, TLS options in the query.
+    for name in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(
+        "DATABASE_URL", "postgresql://neon:s3cret@ep-x.aws.neon.tech/wallet?sslmode=require"
+    )
+
+    settings = Settings(_env_file=None)  # type: ignore[call-arg]
+    url = settings.database_url
+
+    assert url.drivername == "postgresql+psycopg"
+    assert url.host == "ep-x.aws.neon.tech"
+    assert url.query["sslmode"] == "require"
+    assert "s3cret" not in repr(settings)
+
+
+def test_old_postgres_scheme_is_accepted(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgres://u:p@host:6543/db")
+
+    url = Settings(_env_file=None).database_url  # type: ignore[call-arg]
+
+    assert (url.drivername, url.port, url.database) == ("postgresql+psycopg", 6543, "db")
+
+
+def test_database_settings_are_required(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("POSTGRES_DB", raising=False)
+
+    with pytest.raises(ValueError, match="DATABASE_URL"):
+        Settings(_env_file=None)  # type: ignore[call-arg]

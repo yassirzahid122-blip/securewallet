@@ -1,6 +1,15 @@
 from fastapi import FastAPI
 
-from app.api import admin, auth, errors, health, transfers, two_factor, wallets
+from app.api import (
+    admin,
+    auth,
+    errors,
+    health,
+    security_headers,
+    transfers,
+    two_factor,
+    wallets,
+)
 from app.logs import setup_logging
 
 
@@ -12,6 +21,8 @@ def create_app() -> FastAPI:
         version="0.1.0",
     )
     errors.install(app)
+    # Added last, so it wraps everything, crashes turned into 500s included.
+    security_headers.install(app)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(two_factor.router)

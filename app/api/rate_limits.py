@@ -5,14 +5,13 @@ from fastapi import Request, status
 from app.api.deps import CurrentUser
 from app.api.errors import ApiError
 from app.config import get_settings
+from app.security.client_ip import client_ip as real_client_ip
 from app.security.rate_limit import hit
 
 
 def client_ip(request: Request) -> str:
-    # The address of whoever opened the connection. Behind a load balancer this would be
-    # the balancer, so production runs Uvicorn with --proxy-headers and a trusted
-    # --forwarded-allow-ips, never by reading X-Forwarded-For from any client.
-    return request.client.host if request.client else "unknown"
+    # See app/security/client_ip.py for how proxies are handled safely.
+    return real_client_ip(request) or "unknown"
 
 
 def _enforce(name: str, limit: int) -> None:

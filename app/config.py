@@ -5,12 +5,12 @@ code runs on a laptop, in CI and in production with different values.
 """
 
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
 from cryptography.fernet import Fernet
-from pydantic import SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import URL
+from sqlalchemy import URL, make_url
 
 
 class Settings(BaseSettings):
@@ -18,10 +18,13 @@ class Settings(BaseSettings):
 
     app_env: Literal["development", "test", "production"] = "development"
 
-    postgres_user: str
+    # Either one connection string (what hosted databases such as Neon hand out)...
+    database_url_override: SecretStr | None = Field(default=None, validation_alias="DATABASE_URL")
+    # ...or the separate parts, as in docker-compose.yml. One of the two is required.
+    postgres_user: str | None = None
     # SecretStr hides the value in logs, reprs and error messages (shows '**********').
-    postgres_password: SecretStr
-    postgres_db: str
+    postgres_password: SecretStr | None = None
+    postgres_db: str | None = None
     postgres_host: str = "localhost"
     postgres_port: int = 5432
     # Connections kept open to PostgreSQL, plus extra ones allowed under load. A request
@@ -30,6 +33,11 @@ class Settings(BaseSettings):
     db_max_overflow: int = 20
 
     redis_url: str = "redis://localhost:6379/0"
+
+    # How many proxies of our own stand in front of the app (Render: 1). The client IP is
+    # then read from X-Forwarded-For, counting that many entries from the right: entries
+    # further left were written by the client and can be anything. 0 = no proxy.
+    trusted_proxy_hops: int = Field(default=0, ge=0)
 
     # Signs the access tokens. Anyone who knows it can make valid tokens, so it lives
     # only in the environment, and must be long and random.
@@ -80,8 +88,24 @@ class Settings(BaseSettings):
             ) from None
         return value
 
+    @model_validator(mode="after")
+    def database_is_configured(self) -> Self:
+        parts = (self.postgres_user, self.postgres_password, self.postgres_db)
+        if self.database_url_override is None and None in parts:
+            raise ValueError(
+                "set DATABASE_URL, or POSTGRES_USER, POSTGRES_PASSWORD and POSTGRES_DB"
+            )
+        return self
+
     @property
     def database_url(self) -> URL:
+        if self.database_url_override is not None:
+            # Hosts write postgres:// or postgresql://; SQLAlchemy must be told the driver.
+            # Query options such as ?sslmode=require are kept and passed to psycopg.
+            url = make_url(self.database_url_override.get_secret_value())
+            return url.set(drivername="postgresql+psycopg")
+        if self.postgres_password is None:  # ruled out by the validator; this tells mypy
+            raise ValueError("POSTGRES_PASSWORD is not set")
         # URL.create escapes special characters in the password, unlike an f-string.
         return URL.create(
             drivername="postgresql+psycopg",

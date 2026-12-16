@@ -107,12 +107,12 @@ footer{color:var(--soft);font-size:14px}
   <div>
    <h1>SecureWallet progress</h1>
    <p class="meta">Python wallet and payments API · updated Dec 16, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
-   <p class="verdict">Phase 2 is done: 500 transfers fired at the same moment lost or created 0 centimes in 4 runs, and a retried payment is never paid twice.</p>
+   <p class="verdict">Phase 3 is done: brute-force logins get locked, a burst of transfers raises an alert an admin can act on, and every security event lands in a log nobody can edit.</p>
    <div class="figs">
-    <div><b>3 of 7</b><span>phases done</span></div>
-    <div><b>100</b><span>tests passing</span></div>
-    <div><b>0</b><span>balance errors under load</span></div>
-    <div><b>15</b><span>commits pushed</span></div>
+    <div><b>4 of 7</b><span>phases done</span></div>
+    <div><b>172</b><span>tests passing</span></div>
+    <div><b>10 / 10</b><span>OWASP API risks reviewed</span></div>
+    <div><b>24</b><span>commits pushed</span></div>
    </div>
   </div>
 
@@ -132,6 +132,60 @@ footer{color:var(--soft);font-size:14px}
 
 <main class="band" style="padding-top:0">
  <div class="wrap">
+
+ <section class="panel" id="phase-3">
+  <div class="head">
+   <h2>Phase 3 · Security</h2>
+   <span class="tag">Done Dec 16, 2026</span>
+  </div>
+  <p><b>Done when</b> tests show that a user can't read another user's wallet, a brute-force login is locked, and a burst of transfers creates an alert. <b>Result:</b> all three tests pass, together with the other 169: <code>test_another_users_wallet_looks_like_it_does_not_exist</code>, <code>test_five_wrong_passwords_lock_the_account</code> and <code>test_a_burst_of_transfers_raises_one_alert</code>. The same story also ran end to end against the live Docker stack (below).</p>
+
+  <h3>What was built</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-3"></tbody></table></div>
+
+  <h3>The live run, through Docker</h3>
+  <p>Fresh users on the running API, with each step's real answer.</p>
+  <div class="tbl"><table class="stack"><thead><tr><th>Step</th><th>Answer</th></tr></thead><tbody id="live-3"></tbody></table></div>
+
+  <h3>Load test again, with every security layer on</h3>
+  <p>Each transfer now also checks a Redis rate limit, writes an audit row and runs three fraud rules. All 8 runs ended with <b>0 balance errors</b>.</p>
+  <div class="proof">
+   <div>
+    <b>Transfer requests per second, 500 transfers at once</b>
+    <div class="bars">
+     <p><span>Phase 2 best</span><i style="width:100%"></i><span>117/s</span></p>
+     <p><span>Fraud rules off</span><i style="width:77%"></i><span>90/s</span></p>
+     <p><span>All on, 3 runs</span><i style="width:73%"></i><span>77–85/s</span></p>
+     <p><span>Just after rebuild</span><i class="bad" style="width:41%"></i><span>40–48/s</span></p>
+    </div>
+    <small>Switching the fraud rules off saved about half a second per 500 transfers, within the noise. Their queries use an index and take 0.4 ms each.</small>
+   </div>
+   <div>
+    <b>The slow start I couldn't explain</b>
+    <small style="display:block;margin-top:4px">The first 3 runs right after rebuilding the image took 12 to 14 s, and their p95 latency broke the test's 10 s limit. After a restart, the same code took 7.0 to 7.6 s with p95 at 6.5 to 6.8 s, five times in a row. PostgreSQL keeps only its latest autovacuum time, so stale statistics on the grown tables can't be confirmed or ruled out. It is written down as unexplained in <code>docs/load-test-results.md</code>, with what to try if it comes back.</small>
+   </div>
+  </div>
+
+  <div class="cols">
+   <div>
+    <h3>Checks that passed</h3>
+    <ul class="checks" id="checks-3"></ul>
+   </div>
+   <div>
+    <h3>Try it yourself</h3>
+    <div class="copy"><span style="color:var(--soft);font-size:14px">Make yourself an admin (after registering)</span><button class="cp" data-for="cmd3" type="button">Copy</button></div>
+<pre id="cmd3">docker compose up -d --build
+docker compose exec api python -m app.cli make-admin you@example.com
+uv run pytest</pre>
+    <p style="margin-top:12px;font-size:15px;color:var(--soft)">In Swagger: <code>POST /auth/2fa/setup</code>, open the <code>otpauth_uri</code> or scan the SVG with Google Authenticator, then <code>POST /auth/2fa/enable</code> with a code. From then on, <code>POST /auth/login</code> answers with an <code>mfa_token</code>; send it with a code to <code>POST /auth/login/2fa</code> and paste the access token into <b>Authorize</b>. Six quick transfers raise an alert in <code>GET /admin/alerts</code>.</p>
+    <h3>Things to know</h3>
+    <ul class="notes" id="notes-3"></ul>
+   </div>
+  </div>
+
+  <h3>Be ready to explain</h3>
+  <dl id="explain-3"></dl>
+ </section>
 
  <section class="panel" id="phase-2">
   <div class="head">
@@ -292,12 +346,185 @@ uv run pytest</pre>
 {
 const repo='https://github.com/yassirzahid122-blip/securewallet/commit/';
 const phases=[
- ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","done"],["3","Security","next"],
- ["4","Delivery",""],["5","Documentation",""],["6","Frontend (optional)",""]];
+ ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","done"],["3","Security","done"],
+ ["4","Delivery","next"],["5","Documentation",""],["6","Frontend (optional)",""]];
 document.getElementById('track').innerHTML=phases.map(([n,t,s])=>
  `<a href="${s==='done'?'#phase-'+n:'#track'}" class="${s}"><span class="n">Phase ${n}</span><span class="t">${t}</span><span class="s">${s==='done'?'Done':s==='next'?'Up next':'Not started'}</span><div class="bar"></div></a>`).join('');
 
 const data={
+ "3":{
+ "tasks": [
+  [
+   "Two-factor login (TOTP)",
+   "Setup returns a secret, an <code>otpauth://</code> link and an SVG QR code; 2FA turns on after a first valid code. Secrets are stored encrypted (Fernet). Login with 2FA has two steps: the password gives a 5-minute MFA token, and a code turns it into real tokens. Transfers of 5,000 MAD or more need a code. A code works only once.",
+   "b549ae5"
+  ],
+  [
+   "Rate limits and lockout",
+   "Redis counts per minute: 10 logins, 10 sign-ups per IP and 30 transfers per user, then 429 with <code>Retry-After</code>. PostgreSQL locks an account for 15 minutes after 5 wrong passwords or codes, counted with one atomic <code>UPDATE</code>. A locked account answers like a wrong password.",
+   "7ba3f85"
+  ],
+  [
+   "Refresh token rotation",
+   "Every refresh spends the old token and returns a new pair. A spent token that comes back ends all the user's sessions. Access tokens carry a version that must match the user's, so a password change or \"log out everywhere\" ends them at once.",
+   "fd56363"
+  ],
+  [
+   "Insert-only audit log",
+   "Logins, lockouts, token reuse, logouts, password and 2FA changes, wallets, deposits and transfers, with IP, user agent and request ID. Written in the same transaction as the action. PostgreSQL triggers refuse UPDATE, DELETE and TRUNCATE.",
+   "cbe4800"
+  ],
+  [
+   "Fraud rules",
+   "After each transfer: more than 5 in a minute, an amount over 5 times the usual, or a large transfer from a new device. They raise alerts, never refuse a payment, and an error in them never fails the transfer.",
+   "41bd356"
+  ],
+  [
+   "Admin endpoints",
+   "Review alerts, freeze and unfreeze wallets, read the audit log. Non-admins get 403, and admins need a 2FA login. The admin role is granted only from the command line.",
+   "99f7222"
+  ],
+  [
+   "OWASP review",
+   "<code>docs/owasp-review.md</code>: each of the 10 risks, what the app does, the tests that prove it and what is still open. It found that sign-up had no rate limit, which is now fixed.",
+   "9ea8831"
+  ]
+ ],
+ "live": [
+  [
+   "Ali sends 6,000.00 MAD without 2FA on",
+   "403 <code>two_factor_setup_required</code>"
+  ],
+  [
+   "Ali sends 6 transfers of 10.00 MAD in a few seconds",
+   "201 × 6, and alert 439: velocity, 6 transfers in a minute, limit 5"
+  ],
+  [
+   "Admin made with <code>python -m app.cli make-admin</code>, password login only",
+   "403 <code>two_factor_login_required</code> on <code>/admin/alerts</code>"
+  ],
+  [
+   "Ali calls <code>/admin/alerts</code>",
+   "403 <code>forbidden</code>"
+  ],
+  [
+   "Admin turns 2FA on and logs in with password, then code",
+   "Challenge, then tokens"
+  ],
+  [
+   "Admin confirms alert 439 and freezes Ali's wallet",
+   "200, resolution <code>confirmed</code>"
+  ],
+  [
+   "Ali sends 10.00 MAD from the frozen wallet",
+   "409 <code>wallet_not_active</code>"
+  ],
+  [
+   "Admin reads Ali's audit log",
+   "registered, login, wallet created, deposit, 6 transfers"
+  ],
+  [
+   "Ali refreshes, then the old refresh token is sent again",
+   "200, then 401: and Ali's newest refresh and access tokens stop working too"
+  ],
+  [
+   "5 wrong passwords on Sara's account, then the right one",
+   "401 × 5, then 401: locked"
+  ]
+ ],
+ "checks": [
+  [
+   "uv run pytest",
+   "172 passed in 129 s: 58 unit, 114 integration, against real PostgreSQL 17 and Redis 8 in Testcontainers"
+  ],
+  [
+   "Phase 3 Done when, run on their own",
+   "3 of 3 passed: other user's wallet, brute-force lock, burst alert"
+  ],
+  [
+   "Same 2FA code sent 10 times at once",
+   "1 login, 9 refused"
+  ],
+  [
+   "Same refresh token sent 10 times at once",
+   "1 rotation, 9 refused"
+  ],
+  [
+   "UPDATE, DELETE and TRUNCATE on audit_log",
+   "Refused by PostgreSQL: audit_log is insert-only"
+  ],
+  [
+   "Every admin route as a normal user",
+   "403 on all 5, and 401 without a token"
+  ],
+  [
+   "k6 again: 500 transfers at once, 8 runs",
+   "0 balance errors in every run; 77 to 85 transfers/s after a restart"
+  ],
+  [
+   "Ruff (with Bandit rules) and mypy strict",
+   "All checks passed, no issues in 47 source files"
+  ]
+ ],
+ "notes": [
+  "Swagger's <b>Authorize</b> button can't do the 2FA step. For a 2FA account, call <code>/auth/login/2fa</code> yourself and paste the access token.",
+  "The live run left test accounts in the dev database. One admin (<code>admin-1797440514@example.com</code>) has 2FA on with a secret I didn't keep, so it can't log in again. Make your own admin with the command above.",
+  "Rate limits <b>fail open</b> if Redis is down: requests go through and a warning is logged. The lockout is in PostgreSQL, so passwords stay protected.",
+  "After logging out on one device, that device's access token works until it expires, 15 minutes at most. \"Log out everywhere\" and a password change end it at once.",
+  "The OWASP review lists what's still open: wallet ids can be probed, no email verification or password reset, and Swagger and missing security headers in production (Phase 4).",
+  "The load config lifts the rate limits, because k6 signs up 50 users from one IP. With the normal limits, its setup stops at the 11th sign-up with a 429."
+ ],
+ "explain": [
+  [
+   "How does TOTP work?",
+   "The phone and the server share a random secret. Time is cut into 30-second windows, and each window's code is an HMAC of the window number with the secret, cut to 6 digits. Both sides compute it on their own, so only the code travels, and it expires within a minute. The server also accepts the window just before and after, for clock drift."
+  ],
+  [
+   "Where is the 2FA secret stored?",
+   "In the users table, encrypted with Fernet (AES plus an HMAC), using a key that only lives in the environment. A copy of the database alone can't generate codes. The secret is shown once at setup, with <code>Cache-Control: no-store</code>."
+  ],
+  [
+   "How do you stop a code from being used twice?",
+   "The time step of the last accepted code is saved, and a code must be from a later step. The user row is locked with <code>SELECT … FOR UPDATE</code> while checking, so 10 parallel requests with one code log in once."
+  ],
+  [
+   "Rate limit or lockout: why both?",
+   "They stop different attacks. The per-IP rate limit stops one machine trying many accounts (credential stuffing). The per-account lockout stops many machines trying one account. The rate limit also runs before Argon2, so floods can't burn CPU."
+  ],
+  [
+   "Why does a locked account say \"incorrect password\"?",
+   "A different message would tell an attacker that the email exists. The lock is still checked after hashing, so the timing is the same too."
+  ],
+  [
+   "Why count failures with one UPDATE?",
+   "Reading the count in Python and writing it back lets two parallel requests both read 3 and write 4. <code>SET failed_logins = failed_logins + 1</code> runs on the latest row, so no failure is lost."
+  ],
+  [
+   "What is refresh token rotation, and reuse detection?",
+   "Each refresh token works once and comes with a new one. If a spent token ever comes back, two parties have a copy: the user and a thief. The server can't tell which is which, so it ends every session, and the real user just logs in again."
+  ],
+  [
+   "How do you invalidate JWTs that are already issued?",
+   "Each access token carries a version number that must match the user's <code>token_version</code>. A password change raises it, and every older token fails on its next request. The check costs nothing extra, since the user is loaded anyway."
+  ],
+  [
+   "How is the audit log made insert-only?",
+   "PostgreSQL triggers raise an error on UPDATE and DELETE, and a statement-level trigger on TRUNCATE, which row triggers never see. Triggers fire for every user, the table's owner included. It has no foreign key to users, so the history outlives an account."
+  ],
+  [
+   "Why do fraud rules flag instead of block?",
+   "A rule is a guess, and refusing a real payment has a cost too. They run after the commit, so a bug in them can never undo or fail a payment. An admin decides, and can freeze the wallet."
+  ],
+  [
+   "How is the admin role protected?",
+   "Only a command run on the server can grant it, so no API route can be tricked into it. A single router-level check guards every admin route, and it also requires a token from a 2FA login."
+  ],
+  [
+   "Why 403 here, but 404 for someone else's wallet?",
+   "Admin routes are public knowledge (they're in Swagger), so 403 reveals nothing. A wallet id is private data: 404 doesn't even confirm it exists."
+  ]
+ ]
+},
  "2":{
  "tasks": [
   [
@@ -471,6 +698,7 @@ for(const [n,d] of Object.entries(data)){
  document.getElementById('notes-'+n).innerHTML=d.notes.map(x=>`<li>${x}</li>`).join('');
  document.getElementById('explain-'+n).innerHTML=d.explain.map(([q,a])=>`<dt>${q}</dt><dd>${a}</dd>`).join('');
 }
+document.getElementById('live-3').innerHTML=data["3"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('eps').innerHTML=data["1"].eps.map(([m,p])=>`<p><span>${m}</span><code>${p}</code></p>`).join('');
 
 for(const btn of document.querySelectorAll('button.cp')){

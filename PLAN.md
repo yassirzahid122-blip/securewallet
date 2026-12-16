@@ -106,7 +106,7 @@ Done when a test proves that after any set of transfers the ledger sums to the t
 
 - [x] `Idempotency-Key` on deposits and transfers, stored with the response
 - [x] Concurrency test: 200 transfers at once from the same wallet, balance never negative
-- [ ] k6 load test: 500 simultaneous transfers, record requests per second and error count
+- [x] k6 load test: 500 simultaneous transfers, record requests per second and error count
 - [ ] Consistent JSON errors and request IDs in the logs
 
 Done when the load test shows zero balance errors and you have written down the real numbers.

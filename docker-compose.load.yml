@@ -1,0 +1,11 @@
+# Production-like API for load tests: 4 worker processes, no auto-reload.
+#   docker compose -f docker-compose.yml -f docker-compose.load.yml up -d --wait
+# Go back to the normal dev server with: docker compose up -d
+services:
+  api:
+    command:
+      ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4 --no-access-log"]
+    environment:
+      # 4 workers x (10 + 10) = at most 80 connections, under PostgreSQL's default 100.
+      DB_POOL_SIZE: 10
+      DB_MAX_OVERFLOW: 10

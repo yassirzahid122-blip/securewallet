@@ -1,0 +1,89 @@
+"""Wallets, transfers and the double-entry ledger.
+
+Every money movement is one row in `transfers` plus exactly two rows in `ledger_entries`:
+minus the amount on the wallet the money leaves, plus the amount on the wallet it reaches.
+The two always sum to 0, so money is never created or lost, only moved. A wallet's
+balance is the sum of its ledger entries.
+
+Deposits come from the system wallet, which stands for the outside world (the bank). Its
+balance goes negative by exactly the total deposited, so the whole ledger always sums to 0.
+"""
+
+from datetime import datetime
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import Base
+
+
+class Wallet(Base):
+    __tablename__ = "wallets"
+    __table_args__ = (
+        # One wallet per user and currency.
+        UniqueConstraint("user_id", "currency", name="uq_wallets_user_id_currency"),
+        CheckConstraint("kind IN ('user', 'system')", name="kind"),
+        CheckConstraint("status IN ('active', 'frozen')", name="status"),
+        # A user wallet has an owner; the system wallet has none.
+        CheckConstraint("(kind = 'system') = (user_id IS NULL)", name="owner_matches_kind"),
+        # Only one system wallet per currency.
+        Index(
+            "uq_wallets_system_currency",
+            "currency",
+            unique=True,
+            postgresql_where=text("kind = 'system'"),
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str] = mapped_column(String(10), server_default="user")
+    currency: Mapped[str] = mapped_column(String(3))
+    status: Mapped[str] = mapped_column(String(10), server_default="active")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Transfer(Base):
+    __tablename__ = "transfers"
+    __table_args__ = (
+        CheckConstraint("amount > 0", name="amount_positive"),
+        CheckConstraint("from_wallet_id <> to_wallet_id", name="different_wallets"),
+        CheckConstraint("kind IN ('deposit', 'transfer')", name="kind"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(10))
+    from_wallet_id: Mapped[int] = mapped_column(ForeignKey("wallets.id"), index=True)
+    to_wallet_id: Mapped[int] = mapped_column(ForeignKey("wallets.id"), index=True)
+    # Whole centimes (1 MAD = 100). Never a float: 0.1 + 0.2 != 0.3 in floating point.
+    amount: Mapped[int] = mapped_column(BigInteger)
+    status: Mapped[str] = mapped_column(String(10), server_default="completed")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LedgerEntry(Base):
+    """Insert-only: a database trigger rejects any UPDATE or DELETE (see migration 0002)."""
+
+    __tablename__ = "ledger_entries"
+    __table_args__ = (
+        CheckConstraint("amount <> 0", name="amount_not_zero"),
+        # Serves both the balance sum and the newest-first history of one wallet.
+        Index("ix_ledger_entries_wallet_id_id", "wallet_id", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    wallet_id: Mapped[int] = mapped_column(ForeignKey("wallets.id"))
+    transfer_id: Mapped[int] = mapped_column(ForeignKey("transfers.id"), index=True)
+    # Signed centimes: negative when money leaves the wallet, positive when it arrives.
+    amount: Mapped[int] = mapped_column(BigInteger)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

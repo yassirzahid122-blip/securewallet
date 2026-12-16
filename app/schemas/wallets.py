@@ -1,0 +1,51 @@
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StrictInt
+
+# 1,000,000.00 MAD: a cap per operation, so a typo or an abuse cannot move absurd amounts.
+MAX_AMOUNT = 100_000_000
+
+# Whole centimes only. StrictInt refuses 10.5, "1000" and true instead of quietly
+# converting them: a money API should never guess what the client meant.
+Centimes = Annotated[StrictInt, Field(gt=0, le=MAX_AMOUNT, description="Amount in centimes")]
+
+Currency = Literal["MAD"]
+
+
+class WalletCreate(BaseModel):
+    currency: Currency = "MAD"
+
+
+class WalletOut(BaseModel):
+    id: int
+    currency: str
+    status: str
+    balance: int = Field(description="Balance in centimes, computed from the ledger")
+
+
+class DepositRequest(BaseModel):
+    amount: Centimes
+
+
+class TransferOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    kind: str
+    from_wallet_id: int
+    to_wallet_id: int
+    amount: int
+    status: str
+    created_at: datetime
+
+
+class HistoryItemOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    entry_id: int
+    transfer_id: int
+    kind: str
+    amount: int = Field(description="Signed centimes: negative when money left the wallet")
+    counterparty_wallet_id: int | None
+    created_at: datetime

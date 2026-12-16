@@ -48,9 +48,16 @@ def database() -> Iterator[None]:
 
 @pytest.fixture(autouse=True)
 def empty_tables() -> Iterator[None]:
+    """After each test, remove its data but keep the system wallet the migration created.
+
+    TRUNCATE is a table-level admin command, so the ledger's row-level insert-only
+    trigger (which blocks UPDATE and DELETE) does not fire for it.
+    """
     yield
     with db.get_engine().begin() as connection:
-        connection.execute(text("TRUNCATE refresh_tokens, users RESTART IDENTITY CASCADE"))
+        connection.execute(text("TRUNCATE ledger_entries, transfers, refresh_tokens"))
+        connection.execute(text("DELETE FROM wallets WHERE kind = 'user'"))
+        connection.execute(text("DELETE FROM users"))
 
 
 @pytest.fixture

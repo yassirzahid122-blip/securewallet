@@ -21,7 +21,8 @@ def test_register_returns_the_user_without_the_password(client: TestClient) -> N
     response = _register(client)
 
     assert response.status_code == 201
-    assert response.json() == {"id": 1, "email": "ali@example.com"}
+    assert set(response.json()) == {"id", "email"}
+    assert response.json()["email"] == "ali@example.com"
 
 
 def test_password_is_stored_only_as_an_argon2_hash(client: TestClient) -> None:

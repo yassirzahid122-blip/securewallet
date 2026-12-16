@@ -94,7 +94,7 @@ Done when `docker compose up` starts everything and `/docs` shows Swagger.
 
 ### Phase 1 — Accounts and ledger (weeks 1–2)
 
-- [ ] Register and log in (Argon2 hashing, 15-minute access tokens, refresh tokens)
+- [x] Register and log in (Argon2 hashing, 15-minute access tokens, refresh tokens)
 - [ ] Create a wallet, deposit (simulated, no real bank), view balance and history
 - [ ] Transfers between wallets with the double-entry ledger, amounts in centimes
 - [ ] Row locks in a fixed order; insufficient funds and same-wallet transfers rejected

@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SecureWallet progress</title>
-<meta name="claude:search" content="Progress report for SecureWallet, a Python wallet and payments API built phase by phase. Each phase has a section with what was built, the checks that passed, the commits, how to try it and interview notes. Laid out like a ruled planning sheet with a phase tracker and a diagram of the running stack.">
+<meta name="claude:search" content="Progress report for SecureWallet, a Python wallet and payments API built phase by phase. Each phase has a section with what was built, the checks that passed, the commits, how to try it and interview notes. Laid out like a ruled planning sheet with a phase tracker, a double-entry ledger diagram and a diagram of the running stack.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#111,#efebe6);--soft:light-dark(#5b5650,#a9a39b);--panel:light-dark(#fff,#211e1b);--rule:light-dark(#111,#4a453f);--hair:light-dark(#cfcac3,#38332e);--brick:light-dark(#c8371e,#ef5a3d);--code:light-dark(#f3f1ee,#2a2622)}
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#111,#efebe6);--soft:light-dark(#5b5650,#a9a39b);--panel:light-dark(#fff,#211e1b);--rule:light-dark(#111,#4a453f);--hair:light-dark(#cfcac3,#38332e);--brick:light-dark(#c8371e,#ef5a3d);--code:light-dark(#f3f1ee,#2a2622);--plus:light-dark(#1d6b3a,#5fc98a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:24px}
@@ -26,23 +26,33 @@ pre{overflow-x:auto;background:var(--code);padding:14px 16px;margin:0;border-rad
 .meta{color:var(--soft);font-size:15px;margin-top:10px}
 .top{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:center}
 @media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
-.verdict{font-size:clamp(20px,2.4vw,26px);font-weight:500;line-height:1.3;margin:22px 0 26px;max-width:30ch}
+.verdict{font-size:clamp(20px,2.4vw,26px);font-weight:500;line-height:1.3;margin:22px 0 26px;max-width:32ch}
 .figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:3px solid var(--rule)}
 @media(max-width:520px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .figs div{padding:12px 12px 0 0;border-bottom:1px solid var(--hair)}
 .figs b{display:block;font-size:clamp(30px,4vw,44px);font-weight:800;line-height:1}
 .figs span{display:block;color:var(--soft);font-size:14px;padding:6px 0 12px}
+/* ledger picture */
+.ledger{background:var(--panel);border:2px solid var(--rule);padding:18px}
+.ledger .cap{font-weight:700;font-size:14px;color:var(--soft);margin-bottom:12px}
+.lrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--hair)}
+.lrow b{font-size:17px}.lrow small{display:block;color:var(--soft);font-size:14px}
+.amt{font:800 22px ui-monospace,Consolas,monospace;white-space:nowrap}
+.amt.neg{color:var(--brick)}.amt.pos{color:var(--plus)}
+.lsum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding-top:12px;border-top:3px solid var(--rule);margin-top:-1px;font-weight:800}
+.lsum .amt{font-size:22px}
+.lnote{margin:14px 0 0;font-size:14px;color:var(--soft)}
 /* stack diagram */
-.stack-d{background:var(--panel);border:2px solid var(--rule);padding:18px}
+.stack-d{background:var(--panel);border:2px solid var(--rule);padding:18px;max-width:560px}
 .stack-d .lap{font-weight:700;font-size:14px;color:var(--soft);margin-bottom:10px}
 .svc{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;border:2px solid var(--rule);padding:12px 14px;background:var(--bg)}
 .svc b{font-size:18px}.svc small{display:block;color:var(--soft);font-size:14px}
 .svc .port{font:700 14px ui-monospace,Consolas,monospace;background:var(--ink);color:var(--bg);padding:4px 8px}
 .svc.api{border-color:var(--brick)}.svc.api .port{background:var(--brick);color:#fff}
-.arrows{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:0}
+.arrows{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .arrows .ln{height:26px;border-left:2px solid var(--brick);margin-left:50%}
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
-.fence{margin-top:14px;font-size:14px;color:var(--soft);border-top:1px dashed var(--hair);padding-top:10px}
+.fence{margin:14px 0 0;font-size:14px;color:var(--soft);border-top:1px dashed var(--hair);padding-top:10px}
 /* phase track */
 .track{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:3px solid var(--rule);border-bottom:1px solid var(--rule)}
 @media(max-width:760px){.track{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -52,7 +62,7 @@ pre{overflow-x:auto;background:var(--code);padding:14px 16px;margin:0;border-rad
 .track .s{font-size:13px;font-weight:700;color:var(--soft)}
 .track .bar{height:8px;background:var(--hair);margin-top:6px;margin-right:12px}
 .track .done .bar{background:var(--brick)}.track .done .s{color:var(--brick)}
-.panel{background:var(--panel);border-top:3px solid var(--rule);padding:clamp(20px,3vw,36px)}
+.panel{background:var(--panel);border-top:3px solid var(--rule);padding:clamp(20px,3vw,36px);margin-bottom:clamp(24px,3vw,40px)}
 .head{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;justify-content:space-between;margin-bottom:18px}
 .tag{font-weight:700;font-size:14px;color:#fff;background:var(--brick);padding:3px 10px}
 .tbl{overflow-x:auto}
@@ -67,11 +77,24 @@ td.c{white-space:nowrap}
 .checks li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;padding:10px 0;border-bottom:1px solid var(--hair)}
 .checks li::before{content:"";width:14px;height:14px;margin-top:5px;background:var(--brick)}
 .checks small{display:block;color:var(--soft);font-size:14px}
+.proof{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:6px}
+@media(max-width:700px){.proof{grid-template-columns:minmax(0,1fr)}}
+.proof div{border:2px solid var(--rule);padding:14px 16px}
+.proof b{display:block;font-size:15px;margin-bottom:8px}
+.bars{display:grid;gap:6px;margin:8px 0}
+.bars p{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:8px;align-items:center;margin:0;font-size:14px}
+.bars i{display:block;height:16px;background:var(--ink)}
+.bars i.bad{background:var(--brick)}
+.proof small{display:block;color:var(--soft);font-size:14px}
 dl{margin:0}dt{font-weight:700;margin-top:14px}dd{margin:2px 0 0;color:var(--soft);max-width:68ch}
 .copy{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
 button{font:700 14px "Schibsted Grotesk",system-ui,sans-serif;min-height:44px;padding:0 16px;background:var(--ink);color:var(--bg);border:0;cursor:pointer}
 button:focus-visible,a:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
 .notes li{margin-bottom:8px}
+.eps{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0 24px}
+.eps p{margin:0;padding:8px 0;border-bottom:1px solid var(--hair);font-size:15px}
+.eps code{background:none;padding:0;font-weight:700}
+.eps span{font:700 12px ui-monospace,Consolas,monospace;margin-right:8px;color:var(--brick)}
 footer{color:var(--soft);font-size:14px}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--hair)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start;width:auto}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;white-space:normal;color:var(--soft);font-weight:700}.stack td:empty{display:none}}
 </style>
@@ -84,24 +107,21 @@ footer{color:var(--soft);font-size:14px}
   <div>
    <h1>SecureWallet progress</h1>
    <p class="meta">Python wallet and payments API · updated Dec 16, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
-   <p class="verdict">Phase 0 is done: one command starts the API, PostgreSQL and Redis, and Swagger is live at <code>localhost:8000/docs</code>.</p>
+   <p class="verdict">Phase 1 is done: users sign up, deposit and send money, and in 750 random operations the ledger never lost or created a single centime.</p>
    <div class="figs">
-    <div><b>1 of 7</b><span>phases done</span></div>
-    <div><b>6</b><span>tests passing</span></div>
-    <div><b>0</b><span>Ruff and mypy errors</span></div>
-    <div><b>4</b><span>commits pushed</span></div>
+    <div><b>2 of 7</b><span>phases done</span></div>
+    <div><b>80</b><span>tests passing</span></div>
+    <div><b>0</b><span>ledger errors in 750 random operations</span></div>
+    <div><b>10</b><span>commits pushed</span></div>
    </div>
   </div>
 
-  <div class="stack-d" aria-label="Diagram of the running stack">
-   <div class="lap">Your laptop · started by <code>docker compose up</code></div>
-   <div class="svc api"><div><b>api</b><small>FastAPI + Uvicorn, reloads on save</small></div><span class="port">:8000</span></div>
-   <div class="arrows"><div class="ln"></div><div class="ln"></div></div>
-   <div class="pair">
-    <div class="svc"><div><b>db</b><small>PostgreSQL 17</small></div><span class="port">:5433</span></div>
-    <div class="svc"><div><b>redis</b><small>Redis 8</small></div><span class="port">:6379</span></div>
-   </div>
-   <p class="fence">Every port is bound to 127.0.0.1, so only this machine can reach it. The API starts only after the db and Redis healthchecks pass.</p>
+  <div class="ledger" aria-label="How one transfer is written in the ledger">
+   <div class="cap">Transfer #2 from the live run · 120.00 MAD from wallet 2 to wallet 3</div>
+   <div class="lrow"><div><b>Wallet 2</b><small>demo@example.com · money leaves</small></div><span class="amt neg">−12000</span></div>
+   <div class="lrow"><div><b>Wallet 3</b><small>sara@example.com · money arrives</small></div><span class="amt pos">+12000</span></div>
+   <div class="lsum"><span>Sum of the two entries</span><span class="amt">0</span></div>
+   <p class="lnote">Amounts are integer centimes. Every transfer writes exactly these two rows, a balance is the sum of a wallet's rows, and PostgreSQL refuses any UPDATE or DELETE on them.</p>
   </div>
  </div>
 </header>
@@ -113,6 +133,61 @@ footer{color:var(--soft);font-size:14px}
 <main class="band" style="padding-top:0">
  <div class="wrap">
 
+ <section class="panel" id="phase-1">
+  <div class="head">
+   <h2>Phase 1 · Accounts and ledger</h2>
+   <span class="tag">Done Dec 16, 2026</span>
+  </div>
+  <p><b>Done when</b> a test proves that after any set of transfers the ledger sums to the total deposited. <b>Result:</b> a randomized test plays 150 random deposits and transfers through the API for each of 5 fixed seeds, 750 operations in all. Some transfers are meant to fail: too much money, to the same wallet, or from someone else's wallet. In every run, user balances summed exactly to the total deposited, the whole ledger summed to 0, every transfer had two entries summing to 0, and every balance matched a separate Python model.</p>
+
+  <h3>What was built</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-1"></tbody></table></div>
+
+  <h3>Endpoints now in Swagger</h3>
+  <div class="eps" id="eps"></div>
+
+  <h3>The locks really matter: tested by breaking them</h3>
+  <p>A passing concurrency test only means something if it fails without the protection. So I removed each protection for one run, and the tests caught both.</p>
+  <div class="proof">
+   <div>
+    <b>20 payments of 1.00 MAD at once from a wallet holding 10.00 MAD</b>
+    <div class="bars">
+     <p><span>With the lock</span><i style="width:50%"></i><span>10 ok</span></p>
+     <p><span>Without it</span><i class="bad" style="width:65%"></i><span>13 ok</span></p>
+    </div>
+    <small>Without the lock the wallet paid out 13.00 MAD it didn't have and ended at −3.00. With it, exactly 10 succeed and the rest get "Insufficient funds".</small>
+   </div>
+   <div>
+    <b>200 transfers at once, half A→B and half B→A</b>
+    <div class="bars">
+     <p><span>Lowest id first</span><i style="width:100%"></i><span>pass</span></p>
+     <p><span>Request order</span><i class="bad" style="width:100%"></i><span>fail</span></p>
+    </div>
+    <small>Locking in request order made PostgreSQL report <code>DeadlockDetected</code>. Locking the lowest wallet id first never deadlocks, and the two balances still add up to the 100.00 MAD deposited.</small>
+   </div>
+  </div>
+
+  <div class="cols">
+   <div>
+    <h3>Checks that passed</h3>
+    <ul class="checks" id="checks-1"></ul>
+   </div>
+   <div>
+    <h3>Try it yourself</h3>
+    <div class="copy"><span style="color:var(--soft);font-size:14px">Then open Swagger, register, click Authorize</span><button class="cp" data-for="cmd1" type="button">Copy</button></div>
+<pre id="cmd1">docker compose up -d --build
+start http://localhost:8000/docs
+uv run pytest</pre>
+    <p style="margin-top:12px;font-size:15px;color:var(--soft)">In Swagger: <code>POST /auth/register</code>, then <b>Authorize</b> with that email as username. Then <code>POST /wallets</code>, a deposit, and a <code>POST /transfers</code> to a second user's wallet. Amounts are centimes, so 12000 means 120.00 MAD.</p>
+    <h3>Things to know</h3>
+    <ul class="notes" id="notes-1"></ul>
+   </div>
+  </div>
+
+  <h3>Be ready to explain</h3>
+  <dl id="explain-1"></dl>
+ </section>
+
  <section class="panel" id="phase-0">
   <div class="head">
    <h2>Phase 0 · Setup</h2>
@@ -120,90 +195,125 @@ footer{color:var(--soft);font-size:14px}
   </div>
   <p><b>Done when</b> <code>docker compose up</code> starts everything and <code>/docs</code> shows Swagger. <b>Result:</b> I stopped the whole stack and started it from scratch. All three containers came up and <code>/health</code> returned <code>{"status":"ok"}</code>. Swagger loaded with the SecureWallet title and the <code>GET /health</code> route.</p>
 
-  <h3>What was built</h3>
-  <div class="tbl">
-   <table class="stack">
-    <thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead>
-    <tbody id="tasks"></tbody>
-   </table>
+  <div class="stack-d" aria-label="Diagram of the running stack">
+   <div class="lap">Your laptop · started by <code>docker compose up</code></div>
+   <div class="svc api"><div><b>api</b><small>FastAPI + Uvicorn, runs migrations then reloads on save</small></div><span class="port">:8000</span></div>
+   <div class="arrows"><div class="ln"></div><div class="ln"></div></div>
+   <div class="pair">
+    <div class="svc"><div><b>db</b><small>PostgreSQL 17</small></div><span class="port">:5433</span></div>
+    <div class="svc"><div><b>redis</b><small>Redis 8</small></div><span class="port">:6379</span></div>
+   </div>
+   <p class="fence">Every port is bound to 127.0.0.1, so only this machine can reach it. The API starts only after the db and Redis healthchecks pass.</p>
   </div>
+
+  <h3>What was built</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-0"></tbody></table></div>
 
   <div class="cols">
    <div>
     <h3>Checks that passed</h3>
-    <ul class="checks" id="checks"></ul>
+    <ul class="checks" id="checks-0"></ul>
    </div>
    <div>
-    <h3>Try it yourself</h3>
-    <div class="copy"><span style="color:var(--soft);font-size:14px">PowerShell, in the project folder</span><button id="copy0" type="button">Copy</button></div>
-<pre id="cmd0">docker compose up -d --build
-uv run pytest
-uv run ruff check . ; uv run mypy app
-start http://localhost:8000/docs</pre>
     <h3>Things to know</h3>
-    <ul class="notes" id="notes"></ul>
+    <ul class="notes" id="notes-0"></ul>
    </div>
   </div>
 
   <h3>Be ready to explain</h3>
-  <dl id="explain"></dl>
+  <dl id="explain-0"></dl>
  </section>
 
  </div>
 </main>
 
-<footer class="band" style="padding-top:0"><div class="wrap">Each phase adds its own section to this page when it's finished.</div></footer>
+<footer class="band" style="padding-top:0"><div class="wrap">Each phase adds its own section to this page when it's finished. Newest phase first.</div></footer>
 
 <script>
 {
+const repo='https://github.com/yassirzahid122-blip/securewallet/commit/';
 const phases=[
- ["0","Setup","done"],["1","Accounts and ledger","next"],["2","Reliability",""],["3","Security",""],
+ ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","next"],["3","Security",""],
  ["4","Delivery",""],["5","Documentation",""],["6","Frontend (optional)",""]];
 document.getElementById('track').innerHTML=phases.map(([n,t,s])=>
  `<a href="${s==='done'?'#phase-'+n:'#track'}" class="${s}"><span class="n">Phase ${n}</span><span class="t">${t}</span><span class="s">${s==='done'?'Done':s==='next'?'Up next':'Not started'}</span><div class="bar"></div></a>`).join('');
 
-const repo='https://github.com/yassirzahid122-blip/securewallet/commit/';
-const tasks=[
- ["Repo, uv and folders","Git repo, pyproject.toml with uv (FastAPI, SQLAlchemy, Alembic, Redis, pytest, Ruff, mypy), the app/ layers from the plan, and a .gitignore that keeps .env out of git. Also .gitattributes, so files keep Linux line endings inside Docker.","defb6e3"],
- ["Docker Compose","PostgreSQL 17 and Redis 8 with healthchecks, a named volume for the database, ports on 127.0.0.1 only, and .env.example committed with placeholder values.","0328b7f"],
- ["FastAPI app","app/config.py reads every setting from the environment. The password is a SecretStr. /health route, dev Dockerfile, and the api service in Compose. 6 tests.","621d082"],
- ["Alembic, Ruff, mypy, pytest","app/db.py with the engine, sessions and a Base for models. Alembic takes the database URL from settings, not alembic.ini. Ruff includes the Bandit security rules, and mypy runs in strict mode.","8bb41fc"]];
-document.getElementById('tasks').innerHTML=tasks.map(([t,w,c])=>
- `<tr><td>${t}</td><td>${w}</td><td class="c"><a href="${repo}${c}"><code>${c}</code></a></td></tr>`).join('');
+const data={
+ "1":{
+  tasks:[
+   ["Register and log in","Argon2 password hashing (pwdlib), 15-minute JWT access tokens (PyJWT), 7-day refresh tokens stored only as SHA-256 hashes. Same answer for a wrong password and an unknown email. Testcontainers setup, and the API container runs migrations on start.","52c3d89"],
+   ["Wallets, deposits, balance, history","wallets, transfers and ledger_entries tables with CHECK rules. A system wallet stands for the outside bank, so a deposit is a normal two-entry movement. A trigger makes the ledger insert-only. Another user's wallet answers 404. Amounts must be strict integers.","8a69dd2"],
+   ["Transfers, row locks, rejections","POST /transfers locks both wallets lowest id first, then checks status, currency and balance under the lock. Refuses the same wallet, insufficient funds, frozen wallets, the system wallet as recipient, and someone else's wallet as source. Two concurrency tests.","eac01d5"],
+   ["Ledger tests (Done when)","Unit tests for the ledger rules and amount validation. The randomized invariant test: 5 seeds × 150 operations through the API, checked against a Python model.","533776f"]],
+  checks:[
+   ["uv run pytest","80 passed in 54 s: 39 unit, 41 integration against a real PostgreSQL 17 in Testcontainers"],
+   ["Ledger invariant, 5 seeds × 150 operations","User balances = total deposited, whole ledger = 0, 2 entries per transfer summing to 0"],
+   ["20 parallel payments, 10.00 MAD available","Exactly 10 succeed, balance ends at 0, never negative"],
+   ["200 opposite transfers at once","No deadlock, no error, balances still add up"],
+   ["UPDATE or DELETE on ledger_entries","Refused by PostgreSQL: ledger_entries is insert-only"],
+   ["Cross-user access","Sara gets 404 when she reads, deposits into or sends from Ali's wallet"],
+   ["Ruff (with Bandit rules) and mypy strict","All checks passed, no issues in 28 source files"],
+   ["Live run through Docker","Transfer of 120.00 MAD ok, too much money refused, Sara using the demo user's wallet as source refused"]],
+  notes:[
+   "Refresh tokens get a new access token but aren't rotated or revoked yet. That's Phase 3, as planned.",
+   "A recipient is a wallet id. An unknown id answers 404, so ids can be probed one by one. Ownership checks keep that harmless, and it goes in the OWASP review in Phase 3.",
+   "Errors still use FastAPI's default <code>{\"detail\": ...}</code> shape. Consistent JSON errors and request ids are Phase 2.",
+   "Deposits don't lock the system wallet. It is never checked for funds, so locking it would only make every deposit in the app wait in one queue.",
+   "Tests use fixed settings from <code>tests/conftest.py</code>, so they never depend on your .env and will work the same in CI."],
+  explain:[
+   ["Why integers and not floats for money?","Floats can't store most decimals exactly (0.1 + 0.2 is 0.30000000000000004), so rounding errors creep into balances. Integer centimes are exact. The API also uses StrictInt, so 10.5, \"100\" or true are refused instead of silently converted."],
+   ["What is double-entry, and why derive balances from the ledger?","Every movement is two rows, −amount on one wallet and +amount on another, summing to 0. Money can only move, never appear. The balance is the sum of the rows, so there's no separate number that could drift out of sync, and the history explains every centime."],
+   ["Where does deposited money come from?","From a system wallet that stands for the outside world. Its balance is minus the total deposited, so the whole ledger always sums to 0, which is one simple thing to check."],
+   ["What happens if two transfers leave the same wallet at the same moment?","Both run SELECT … FOR UPDATE on the wallet row. The second waits until the first commits, then reads the new balance. Without that, both could read the same old balance and overspend. The test showed 13 payments from 10.00 MAD without the lock."],
+   ["Why lock wallets in a fixed order?","If transfer 1 locks A then waits for B, while transfer 2 locks B then waits for A, they wait for each other forever: a deadlock. If everyone locks the lowest id first, whoever gets the first lock also gets the second. Locking in request order made PostgreSQL report a deadlock in the test."],
+   ["Why check the balance after taking the lock?","Checking first and locking later leaves a gap where another transfer can spend the money in between, a check-then-act race. Under the lock, nothing can change between the check and the write."],
+   ["How is the ledger kept insert-only?","Only one function writes ledger rows. A PostgreSQL trigger also rejects any UPDATE or DELETE, so even a bug or a manual SQL session can't rewrite history. A mistake gets fixed with a new reversing transfer."],
+   ["Why 404 and not 403 for someone else's wallet?","403 would confirm the wallet exists. With 404, guessing ids teaches an attacker nothing. This is the main OWASP API risk, BOLA (broken object-level authorization), and every wallet endpoint checks the owner."],
+   ["Why are refresh tokens hashed with SHA-256 and passwords with Argon2?","A password is short and guessable, so it needs a slow hash. A refresh token is 256 random bits, so there's nothing to guess, and a fast hash lets the database look it up. A stolen copy of the table still can't be used to log in."],
+   ["Why a 15-minute access token?","The API trusts a JWT without a database lookup, so it can't be cancelled before it expires. Keeping it short means a stolen token is only useful briefly. The refresh token, which can be revoked, gets new ones."]],
+  eps:[["POST","/auth/register"],["POST","/auth/login"],["POST","/auth/refresh"],["GET","/auth/me"],["POST","/wallets"],["GET","/wallets"],["GET","/wallets/{id}"],["POST","/wallets/{id}/deposits"],["GET","/wallets/{id}/history"],["POST","/transfers"],["GET","/health"]]
+ },
+ "0":{
+  tasks:[
+   ["Repo, uv and folders","Git repo, pyproject.toml with uv, the app/ layers from the plan, a .gitignore that keeps .env out of git, and .gitattributes so files keep Linux line endings inside Docker.","defb6e3"],
+   ["Docker Compose","PostgreSQL 17 and Redis 8 with healthchecks, a named volume for the database, ports on 127.0.0.1 only, and .env.example with placeholder values.","0328b7f"],
+   ["FastAPI app","app/config.py reads every setting from the environment, with the password as a SecretStr. /health route, dev Dockerfile and the api service in Compose.","621d082"],
+   ["Alembic, Ruff, mypy, pytest","app/db.py with the engine, sessions and a Base for models. Alembic takes the database URL from settings, not alembic.ini. Ruff includes the Bandit security rules, and mypy runs in strict mode.","8bb41fc"]],
+  checks:[
+   ["docker compose up from scratch","api, db and redis all up; db and redis healthy"],
+   ["GET /health and /docs","200 OK on both, through the container on port 8000"],
+   ["uv run pytest","6 passed"],
+   ["Ruff and mypy strict","All checks passed"],
+   ["No secrets in git","Only .env.example is tracked, and .env was never in any commit"]],
+  notes:[
+   "The database container uses port <b>5433</b> on your side, because a PostgreSQL installed on Windows already uses 5432. Your .env sets this.",
+   "To type <code>uv</code> in your own terminal, add <code>C:\\Users\\yassi\\AppData\\Roaming\\Python\\Python313\\Scripts</code> to your PATH.",
+   "Stop everything with <code>docker compose down</code>. The database data stays in the pgdata volume."],
+  explain:[
+   ["Why do settings come from environment variables?","The same code runs on a laptop, in CI and in production with different values, and no password ever sits in the repo."],
+   ["What does SecretStr do?","It hides the value as ********** if the settings are printed, logged or shown in an error."],
+   ["What do the healthchecks and depends_on do?","The API container starts only once PostgreSQL and Redis actually answer, not just once their containers exist."],
+   ["Why bind the ports to 127.0.0.1?","With 0.0.0.0, anyone on the same Wi-Fi could reach the database and Redis."],
+   ["What are Ruff's S rules?","Bandit's security checks built into the linter, so they run on every lint."]]
+ }
+};
 
-const checks=[
- ["docker compose up from scratch","api, db and redis all up; db and redis healthy"],
- ["GET /health and /docs","200 OK on both, through the container on port 8000"],
- ["uv run pytest","6 passed in 2.1 s"],
- ["uv run ruff check . and ruff format --check","All checks passed, 19 files formatted"],
- ["uv run mypy app (strict)","No issues in 11 source files"],
- ["uv run alembic current","Connected to PostgreSQL in the container"],
- ["No secrets in git","Only .env.example is tracked, and .env was never in any commit"]];
-document.getElementById('checks').innerHTML=checks.map(([a,b])=>`<li><div>${a}<small>${b}</small></div></li>`).join('');
+for(const [n,d] of Object.entries(data)){
+ document.getElementById('tasks-'+n).innerHTML=d.tasks.map(([t,w,c])=>
+  `<tr><td>${t}</td><td>${w}</td><td class="c"><a href="${repo}${c}"><code>${c}</code></a></td></tr>`).join('');
+ document.getElementById('checks-'+n).innerHTML=d.checks.map(([a,b])=>`<li><div>${a}<small>${b}</small></div></li>`).join('');
+ document.getElementById('notes-'+n).innerHTML=d.notes.map(x=>`<li>${x}</li>`).join('');
+ document.getElementById('explain-'+n).innerHTML=d.explain.map(([q,a])=>`<dt>${q}</dt><dd>${a}</dd>`).join('');
+}
+document.getElementById('eps').innerHTML=data["1"].eps.map(([m,p])=>`<p><span>${m}</span><code>${p}</code></p>`).join('');
 
-const notes=[
- "The database container uses port <b>5433</b> on your side, because a PostgreSQL installed on Windows already uses 5432. Your .env sets this.",
- "To type <code>uv</code> in your own terminal, add <code>C:\\Users\\yassi\\AppData\\Roaming\\Python\\Python313\\Scripts</code> to your PATH.",
- "The Dockerfile is for development (auto-reload). The small, non-root production image comes in Phase 4.",
- "Stop everything with <code>docker compose down</code>. The database data stays in the pgdata volume."];
-document.getElementById('notes').innerHTML=notes.map(n=>`<li>${n}</li>`).join('');
-
-const explain=[
- ["Why do settings come from environment variables?","The same code runs on a laptop, in CI and in production with different values, and no password ever sits in the repo. Only .env.example, with fake values, is committed."],
- ["What does SecretStr do?","It hides the database password as ********** if the settings object is printed, logged or shown in an error."],
- ["Why is alembic.ini's database URL empty?","Migrations read the URL from the same settings as the app, so the committed config file never holds a password."],
- ["What do the healthchecks and depends_on do?","The API container starts only once PostgreSQL and Redis actually answer, not just once their containers exist. Otherwise the first requests would fail."],
- ["Why bind the ports to 127.0.0.1?","With 0.0.0.0, anyone on the same Wi-Fi could reach the database and Redis. With 127.0.0.1 only your own machine can."],
- ["What are Ruff's S rules?","They are Bandit's security checks built into the linter, such as hardcoded passwords or unsafe calls, so they run on every lint."],
- ["Why a constraint naming convention?","Alembic migrations get predictable names like fk_ledger_entries_wallet_id_wallets, which makes them easier to read and to undo."]];
-document.getElementById('explain').innerHTML=explain.map(([q,a])=>`<dt>${q}</dt><dd>${a}</dd>`).join('');
-
-const btn=document.getElementById('copy0');
-btn.addEventListener('click',async()=>{
- try{await navigator.clipboard.writeText(document.getElementById('cmd0').textContent);btn.textContent='Copied'}
- catch{btn.textContent='Select and copy'}
- setTimeout(()=>{btn.textContent='Copy'},1800);
-});
+for(const btn of document.querySelectorAll('button.cp')){
+ btn.addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(document.getElementById(btn.dataset.for).textContent);btn.textContent='Copied'}
+  catch{btn.textContent='Select and copy'}
+  setTimeout(()=>{btn.textContent='Copy'},1800);
+ });
+}
 }
 </script>
 </body>

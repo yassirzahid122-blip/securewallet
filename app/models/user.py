@@ -2,6 +2,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     BigInteger,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Integer,
@@ -17,12 +18,15 @@ from app.db import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (CheckConstraint("role IN ('user', 'admin')", name="role"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # Stored lower-case, so "Ali@Mail.com" and "ali@mail.com" are the same account.
     email: Mapped[str] = mapped_column(String(320), unique=True)
     # Only the Argon2 hash is stored, never the password itself.
     password_hash: Mapped[str] = mapped_column(String(255))
+    # Only the command line (app/cli.py) can make an admin: no API route sets this.
+    role: Mapped[str] = mapped_column(String(10), server_default=text("'user'"))
     # Two-factor login. The secret is stored encrypted (see app/security/totp.py). It is
     # saved at setup, but 2FA is on only once totp_enabled_at is set, after the user has
     # proved with a first code that their app has it.
@@ -40,6 +44,10 @@ class User(Base):
     @property
     def two_factor_enabled(self) -> bool:
         return self.totp_enabled_at is not None
+
+    @property
+    def is_admin(self) -> bool:
+        return self.role == "admin"
 
 
 class RefreshToken(Base):

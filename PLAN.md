@@ -118,7 +118,7 @@ Done when the load test shows zero balance errors and you have written down the 
 - [x] Refresh token rotation and revocation on logout and password change
 - [x] Audit log for logins, transfers and settings changes, insert-only at the database level
 - [x] Fraud rules: more than 5 transfers a minute, a transfer far above the user's usual amount, a new device followed by a large transfer
-- [ ] Admin endpoints to review alerts and freeze a wallet, with role checks
+- [x] Admin endpoints to review alerts and freeze a wallet, with role checks
 - [ ] `docs/owasp-review.md`: each of the OWASP API Security Top 10 risks and how the app handles it
 
 Done when tests show: a user cannot read another user's wallet, a brute-force login is locked, and a burst of transfers creates an alert.

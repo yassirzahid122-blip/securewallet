@@ -20,7 +20,7 @@ from app.security.tokens import (
     hash_refresh_token,
     new_refresh_token,
 )
-from app.services import two_factor
+from app.services import devices, two_factor
 
 log = logging.getLogger(__name__)
 
@@ -124,6 +124,7 @@ def login(session: Session, email: str, password: str) -> Tokens | TwoFactorChal
         )
     user.failed_logins = 0
     audit.record(session, "login.succeeded", user.id, {"amr": list(PASSWORD_ONLY)})
+    devices.record_login(session, user.id)
     return _issue_tokens(session, user, PASSWORD_ONLY)
 
 
@@ -158,6 +159,7 @@ def login_with_code(session: Session, mfa_token: str, code: str) -> Tokens:
         raise InvalidTwoFactorLoginError from None
     user.failed_logins = 0
     audit.record(session, "login.succeeded", user_id, {"amr": list(PASSWORD_AND_OTP)})
+    devices.record_login(session, user_id)
     # The used code step, the reset count and the new refresh token are committed together.
     return _issue_tokens(session, user, PASSWORD_AND_OTP)
 

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.models import Transfer
 from app.repositories import wallets as wallet_repo
 from app.security import audit
-from app.services import wallets
+from app.services import fraud, wallets
 from app.services.ledger import record_movement
 
 log = logging.getLogger(__name__)
@@ -97,6 +97,15 @@ def transfer(
         raise
 
     session.commit()  # saves everything and releases the locks
+
+    # After the commit, in a transaction of its own: the money has moved either way, so a
+    # bug or a slow query in the fraud rules must never undo or fail a payment.
+    try:
+        fraud.check_transfer(session, user_id, movement)
+    except Exception:
+        session.rollback()
+        log.exception("fraud rules failed", extra={"transfer_id": movement.id})
+
     log.info(
         "transfer completed",
         extra={

@@ -69,12 +69,16 @@ def empty_tables() -> Iterator[None]:
     """After each test, remove its data but keep the system wallet the migration created.
 
     TRUNCATE is a table-level admin command, so the ledger's row-level insert-only
-    trigger (which blocks UPDATE and DELETE) does not fire for it.
+    trigger (which blocks UPDATE and DELETE) does not fire for it. The audit log refuses
+    TRUNCATE as well, so it is never emptied: tests read it for their own users only.
     """
     yield
     with db.get_engine().begin() as connection:
         connection.execute(
-            text("TRUNCATE ledger_entries, transfers, refresh_tokens, idempotency_keys")
+            text(
+                "TRUNCATE fraud_alerts, ledger_entries, transfers, refresh_tokens,"
+                " idempotency_keys, user_devices"
+            )
         )
         connection.execute(text("DELETE FROM wallets WHERE kind = 'user'"))
         connection.execute(text("DELETE FROM users"))

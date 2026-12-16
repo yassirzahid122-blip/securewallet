@@ -1,6 +1,15 @@
 from datetime import datetime
 
-from sqlalchemy import BigInteger, DateTime, ForeignKey, Integer, String, func, text
+from sqlalchemy import (
+    BigInteger,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -48,3 +57,26 @@ class RefreshToken(Base):
     # How the login was proved ("pwd" or "pwd otp"), so refreshed access tokens keep it.
     amr: Mapped[str] = mapped_column(String(20), server_default=text("'pwd'"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class UserDevice(Base):
+    """A device a user logged in from, known by a hash of its User-Agent.
+
+    A User-Agent is easy to fake, so this is a signal for the fraud rules, not proof of
+    anything. A mobile app would send its own install ID instead.
+    """
+
+    __tablename__ = "user_devices"
+    __table_args__ = (
+        UniqueConstraint("user_id", "fingerprint", name="uq_user_devices_user_id_fingerprint"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    first_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )

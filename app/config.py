@@ -53,6 +53,14 @@ class Settings(BaseSettings):
     max_failed_logins: int = 5
     lockout_minutes: int = 15
 
+    # Fraud rules (app/services/fraud.py). They raise alerts for an admin; they don't block.
+    fraud_velocity_limit: int = 5  # more transfers than this from a wallet in 60 s
+    fraud_unusual_factor: int = 5  # more than 5 times the wallet's average transfer...
+    fraud_unusual_min_amount: int = 100_000  # ...and at least 1,000.00 MAD
+    fraud_min_history: int = 5  # transfers needed before an average means anything
+    fraud_large_amount: int = 200_000  # 2,000.00 MAD: "large" for the new-device rule
+    fraud_new_device_hours: int = 24
+
     @field_validator("jwt_secret")
     @classmethod
     def jwt_secret_is_long(cls, value: SecretStr) -> SecretStr:

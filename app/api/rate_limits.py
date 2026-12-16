@@ -32,6 +32,12 @@ def limit_login(request: Request) -> None:
     _enforce(f"login:{client_ip(request)}", get_settings().login_attempts_per_minute)
 
 
+def limit_registration(request: Request) -> None:
+    """Per IP address: each sign-up costs an Argon2 hash, and bots creating accounts in
+    bulk are the first step of most abuse (OWASP API4 and API6)."""
+    _enforce(f"register:{client_ip(request)}", get_settings().registrations_per_minute)
+
+
 def limit_two_factor_login(request: Request) -> None:
     _enforce(f"login-2fa:{client_ip(request)}", get_settings().login_attempts_per_minute)
 

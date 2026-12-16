@@ -12,4 +12,5 @@ services:
       # k6 signs in 50 users from one IP and sends bursts on purpose: the test measures
       # the ledger under load, so the per-IP and per-user limits are lifted for it.
       LOGIN_ATTEMPTS_PER_MINUTE: 100000
+      REGISTRATIONS_PER_MINUTE: 100000
       TRANSFERS_PER_MINUTE: 100000

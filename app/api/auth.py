@@ -5,7 +5,7 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from app.api.deps import CurrentUser, SessionDep
 from app.api.errors import ApiError
-from app.api.rate_limits import limit_login, limit_two_factor_login
+from app.api.rate_limits import limit_login, limit_registration, limit_two_factor_login
 from app.schemas.auth import (
     ChangePasswordRequest,
     LogoutRequest,
@@ -21,7 +21,11 @@ from app.services import auth
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 
-@router.post("/register", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[Depends(limit_registration)],
+)
 def register(body: RegisterRequest, session: SessionDep) -> UserOut:
     try:
         user = auth.register(session, body.email, body.password)

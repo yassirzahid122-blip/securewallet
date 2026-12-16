@@ -49,6 +49,7 @@ class Settings(BaseSettings):
     # Brute-force protection. Rate limits (Redis) count requests per IP or user per
     # minute; the lockout (PostgreSQL) counts wrong passwords or codes per account.
     login_attempts_per_minute: int = 10
+    registrations_per_minute: int = 10
     transfers_per_minute: int = 30
     max_failed_logins: int = 5
     lockout_minutes: int = 15

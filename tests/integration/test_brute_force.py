@@ -127,6 +127,19 @@ def test_login_attempts_are_rate_limited_per_ip(
     assert 0 < int(blocked.headers["Retry-After"]) <= 60
 
 
+def test_registrations_are_rate_limited_per_ip(client: TestClient) -> None:
+    limit = get_settings().registrations_per_minute
+
+    statuses = [
+        client.post(
+            "/auth/register", json={"email": f"bot{i}@example.com", "password": PASSWORD}
+        ).status_code
+        for i in range(limit + 1)
+    ]
+
+    assert statuses == [201] * limit + [429]
+
+
 def test_transfers_are_rate_limited_per_user(
     client: TestClient, make_user: Callable[[str], Headers], monkeypatch: pytest.MonkeyPatch
 ) -> None:

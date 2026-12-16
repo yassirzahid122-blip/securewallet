@@ -1,5 +1,6 @@
 from collections.abc import Callable
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -18,6 +19,13 @@ def ali(make_user: Callable[[str], Headers]) -> Headers:
 @pytest.fixture
 def sara(make_user: Callable[[str], Headers]) -> Headers:
     return make_user("sara@example.com")
+
+
+def _error(response: httpx.Response) -> dict[str, str]:
+    """The error body without its request id, which differs on every request."""
+    error = dict(response.json()["error"])
+    error.pop("request_id")
+    return error
 
 
 def _wallet(client: TestClient, headers: Headers) -> int:
@@ -110,8 +118,8 @@ def test_another_users_wallet_looks_like_it_does_not_exist(
     assert _deposit(client, sara, alis_wallet, 100) == 404
     assert client.get("/wallets/999999", headers=sara).status_code == 404
     # Same answer for "not yours" and "does not exist": nothing to learn by guessing ids.
-    assert client.get(f"/wallets/{alis_wallet}", headers=sara).json() == (
-        client.get("/wallets/999999", headers=sara).json()
+    assert _error(client.get(f"/wallets/{alis_wallet}", headers=sara)) == _error(
+        client.get("/wallets/999999", headers=sara)
     )
 
 

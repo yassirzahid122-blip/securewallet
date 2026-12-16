@@ -1,14 +1,17 @@
 from fastapi import FastAPI
 
-from app.api import auth, health, transfers, wallets
+from app.api import auth, errors, health, transfers, wallets
+from app.logs import setup_logging
 
 
 def create_app() -> FastAPI:
+    setup_logging()
     app = FastAPI(
         title="SecureWallet",
         description="Wallet and payments API with a double-entry ledger.",
         version="0.1.0",
     )
+    errors.install(app)
     app.include_router(health.router)
     app.include_router(auth.router)
     app.include_router(wallets.router)

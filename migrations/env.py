@@ -9,8 +9,11 @@ from app.db import Base
 
 config = context.config
 
-if config.config_file_name is not None:
-    fileConfig(config.config_file_name)
+# Set up Alembic's own logging only when it runs as a command (`alembic upgrade head`).
+# When code calls it in-process (the tests do), this would replace the app's logging, and
+# by default fileConfig even disables every logger that already exists.
+if config.config_file_name is not None and config.attributes.get("configure_logger", True):
+    fileConfig(config.config_file_name, disable_existing_loggers=False)
 
 # Autogenerate compares this metadata with the real database to write migrations.
 target_metadata = Base.metadata

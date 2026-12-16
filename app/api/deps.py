@@ -2,10 +2,11 @@
 
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, status
 from fastapi.security import OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
+from app.api.errors import ApiError
 from app.db import get_session
 from app.models import User
 from app.repositories import users
@@ -18,9 +19,10 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
 def get_current_user(token: Annotated[str, Depends(oauth2_scheme)], session: SessionDep) -> User:
-    unauthorized = HTTPException(
-        status_code=status.HTTP_401_UNAUTHORIZED,
-        detail="Could not validate credentials",
+    unauthorized = ApiError(
+        status.HTTP_401_UNAUTHORIZED,
+        "invalid_token",
+        "Could not validate credentials",
         headers={"WWW-Authenticate": "Bearer"},
     )
     try:

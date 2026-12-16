@@ -1,9 +1,10 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, Query, status
 from fastapi.responses import JSONResponse
 
 from app.api.deps import CurrentUser, SessionDep
+from app.api.errors import ApiError
 from app.api.idempotency import IdempotencyKeyHeader, run_idempotent
 from app.schemas.wallets import (
     DepositRequest,
@@ -18,8 +19,8 @@ from app.services.wallets import WalletView
 router = APIRouter(prefix="/wallets", tags=["wallets"])
 
 
-def _not_found() -> HTTPException:
-    return HTTPException(status.HTTP_404_NOT_FOUND, "Wallet not found")
+def _not_found() -> ApiError:
+    return ApiError(status.HTTP_404_NOT_FOUND, "wallet_not_found", "Wallet not found")
 
 
 def _out(view: WalletView) -> WalletOut:
@@ -32,8 +33,8 @@ def create_wallet(body: WalletCreate, user: CurrentUser, session: SessionDep) ->
     try:
         return _out(wallets.create(session, user.id, body.currency))
     except wallets.WalletAlreadyExistsError:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"You already have a {body.currency} wallet"
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "wallet_exists", f"You already have a {body.currency} wallet"
         ) from None
 
 
@@ -80,7 +81,9 @@ def deposit(
     except wallets.WalletNotFoundError:
         raise _not_found() from None
     except wallets.WalletNotActiveError:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Wallet is not active") from None
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "wallet_not_active", "Wallet is not active"
+        ) from None
 
 
 @router.get("/{wallet_id}/history")

@@ -1,5 +1,6 @@
 """Money transfers between two user wallets."""
 
+import logging
 from collections.abc import Callable
 
 from sqlalchemy.orm import Session
@@ -8,6 +9,8 @@ from app.models import Transfer
 from app.repositories import wallets as wallet_repo
 from app.services import wallets
 from app.services.ledger import record_movement
+
+log = logging.getLogger(__name__)
 
 
 class SameWalletError(Exception):
@@ -82,4 +85,13 @@ def transfer(
         raise
 
     session.commit()  # saves everything and releases the locks
+    log.info(
+        "transfer completed",
+        extra={
+            "transfer_id": movement.id,
+            "from_wallet_id": movement.from_wallet_id,
+            "to_wallet_id": movement.to_wallet_id,
+            "amount": movement.amount,
+        },
+    )
     return movement

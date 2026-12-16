@@ -1,11 +1,12 @@
 from collections.abc import Callable
 from typing import Annotated
 
-from fastapi import Header, HTTPException, status
+from fastapi import Header, status
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.errors import ApiError
 from app.models import Transfer
 from app.schemas.wallets import TransferOut
 from app.services import idempotency
@@ -69,8 +70,9 @@ def _lookup(session: Session, user_id: int, key: str, request_hash: str) -> Save
     try:
         return idempotency.lookup(session, user_id, key, request_hash)
     except idempotency.IdempotencyKeyMismatchError:
-        raise HTTPException(
+        raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "idempotency_key_reused",
             "This Idempotency-Key was already used for a different request",
         ) from None
 

@@ -1,7 +1,8 @@
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, status
 from fastapi.responses import JSONResponse
 
 from app.api.deps import CurrentUser, SessionDep
+from app.api.errors import ApiError
 from app.api.idempotency import IdempotencyKeyHeader, run_idempotent
 from app.schemas.transfers import TransferRequest
 from app.schemas.wallets import TransferOut
@@ -38,18 +39,28 @@ def create_transfer(
             ),
         )
     except transfers.SameWalletError:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "Cannot transfer to the same wallet"
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "same_wallet",
+            "Cannot transfer to the same wallet",
         ) from None
     except wallets.WalletNotFoundError:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Wallet not found") from None
+        raise ApiError(status.HTTP_404_NOT_FOUND, "wallet_not_found", "Wallet not found") from None
     except transfers.RecipientNotFoundError:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Recipient wallet not found") from None
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "recipient_not_found", "Recipient wallet not found"
+        ) from None
     except wallets.WalletNotActiveError:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Wallet is not active") from None
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "wallet_not_active", "Wallet is not active"
+        ) from None
     except transfers.CurrencyMismatchError:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_CONTENT, "Wallets use different currencies"
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "currency_mismatch",
+            "Wallets use different currencies",
         ) from None
     except transfers.InsufficientFundsError:
-        raise HTTPException(status.HTTP_409_CONFLICT, "Insufficient funds") from None
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "insufficient_funds", "Insufficient funds"
+        ) from None

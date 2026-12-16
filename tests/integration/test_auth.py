@@ -13,6 +13,12 @@ def _register(client: TestClient, email: str = EMAIL, password: str = PASSWORD) 
     return client.post("/auth/register", json={"email": email, "password": password})
 
 
+def _without_request_id(response: httpx.Response) -> dict[str, str]:
+    error = dict(response.json()["error"])
+    error.pop("request_id")
+    return error
+
+
 def _login(client: TestClient, email: str = EMAIL, password: str = PASSWORD) -> httpx.Response:
     return client.post("/auth/login", data={"username": email, "password": password})
 
@@ -73,7 +79,9 @@ def test_wrong_password_and_unknown_email_get_the_same_answer(client: TestClient
     unknown_email = _login(client, email="nobody@example.com")
 
     assert wrong_password.status_code == unknown_email.status_code == 401
-    assert wrong_password.json() == unknown_email.json()
+    assert wrong_password.json()["error"]["code"] == "invalid_credentials"
+    # Identical apart from the request id: nothing tells which case it was.
+    assert _without_request_id(wrong_password) == _without_request_id(unknown_email)
 
 
 def test_me_needs_a_valid_access_token(client: TestClient) -> None:

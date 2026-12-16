@@ -44,7 +44,9 @@ def database() -> Iterator[None]:
         patch.setenv("POSTGRES_DB", postgres.dbname)
         _clear_cached_settings()
 
-        command.upgrade(Config(str(ROOT / "alembic.ini")), "head")
+        alembic_config = Config(str(ROOT / "alembic.ini"))
+        alembic_config.attributes["configure_logger"] = False  # keep the app's logging
+        command.upgrade(alembic_config, "head")
         yield
 
         db.get_engine().dispose()

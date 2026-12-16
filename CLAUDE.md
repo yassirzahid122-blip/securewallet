@@ -1,0 +1,33 @@
+# SecureWallet: instructions for Claude Code
+
+SecureWallet is a secure wallet and payments API in Python, built by Yassir Zahid as a CV project.
+The full plan, with phases, task lists and the data model, is in `PLAN.md`. Read it before starting any work.
+
+## How we work
+
+- **Work one phase at a time, in the order in PLAN.md.** Don't start the next phase until the current one's "Done when" check passes.
+- **Before writing code for a task, say in a few lines what you're going to do,** then do it.
+- **When a task is done, tick its box in PLAN.md** (`- [ ]` becomes `- [x]`).
+- **This is a learning project.** Yassir must be able to explain every part in an interview. When you introduce something non-obvious (row locking, idempotency, TOTP, token rotation), add a short comment explaining *why*, and summarise it in plain words at the end of your reply.
+- **Write tests together with the code, not afterwards.** Each phase ends with tests passing.
+- **Make small, focused git commits** with clear messages, one per task where possible.
+
+## Rules that must never be broken
+
+- Money is stored as **integer centimes** (MAD). Never use floats for amounts.
+- Balances come from the **ledger**. Every transfer writes exactly two ledger entries that sum to 0, and ledger rows are never updated or deleted.
+- Lock wallets in a **fixed order** (lowest id first) inside one database transaction.
+- Passwords are hashed with **pwdlib + Argon2**. Tokens use **PyJWT**.
+- **No secrets in the repo.** Settings come from environment variables. Commit `.env.example`, never `.env`.
+- The audit log is **insert-only**.
+- Every endpoint checks that the user **owns** the wallet or resource they're touching.
+
+## Stack
+
+Python 3.12+, uv, FastAPI, Pydantic, PostgreSQL, SQLAlchemy 2.0, Alembic, Redis, pytest, Testcontainers, httpx, k6, Ruff, mypy, Bandit, pip-audit, Docker Compose, GitHub Actions.
+
+## Commands (fill these in during Phase 0)
+
+- Start everything: `docker compose up`
+- Run the tests: `uv run pytest`
+- Lint and type-check: `uv run ruff check . && uv run mypy app`

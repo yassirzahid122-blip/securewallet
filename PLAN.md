@@ -1,0 +1,186 @@
+# SecureWallet project plan
+
+Dec 16, 2026 · Yassir Zahid · [Live version](https://claude.ai/artifact/W94TpZ38A9AFbn7V8iyHrG)
+
+## Goal
+
+Build SecureWallet, a wallet and payments API in Python that keeps money correct and secure, in about 8 weeks at 10–15 hours a week.
+
+- **What it does:** users open wallets, deposit money, send money to each other and see their history.
+- **What makes it stand out:** a double-entry ledger, safe handling of simultaneous transfers and retried requests, and a real security layer (two-factor login, rate limiting, audit log, fraud alerts).
+- **Why it fits the CV:** it proves the Python skill listed on the CV, puts the Google Cybersecurity and CompTIA Security+ certificates into practice, and shows a second language beside Java.
+- **Who it is for:** payment processors, banks and consulting firms in Casablanca, where money must be both correct and secure.
+
+Scope is the API first. A small React frontend is an optional last phase.
+
+## Tech stack
+
+Every tool below is free and widely used in Python backend jobs.
+
+| Layer | Tool | What it does here |
+| --- | --- | --- |
+| Language | Python 3.12+ | The whole backend |
+| Package manager | uv | Installs libraries and runs the app |
+| Web framework | FastAPI + Pydantic | REST API, input validation, automatic Swagger docs |
+| Database | PostgreSQL | Wallets, ledger, users, audit log |
+| Database access | SQLAlchemy 2.0 + Alembic | Queries, transactions, row locks, schema migrations |
+| Passwords | pwdlib with Argon2 | Password hashing (FastAPI's current recommendation) |
+| Tokens | PyJWT | Short-lived access tokens + refresh tokens |
+| Two-factor login | pyotp + qrcode | Codes from an authenticator app |
+| Cache and limits | Redis | Rate limiting, login lockout, idempotency keys |
+| Tests | pytest + Testcontainers + httpx | Unit tests and tests against a real PostgreSQL |
+| Load test | k6 | Hundreds of simultaneous transfers |
+| Security scans | Bandit + pip-audit | Unsafe code patterns and vulnerable libraries |
+| Code quality | Ruff + mypy | Style, bugs and type checks |
+| Delivery | Docker Compose + GitHub Actions | One-command setup and tests on every push |
+
+## Architecture and data model
+
+One FastAPI service in layers, so each part is easy to test and explain: routers take requests, services hold the money rules, repositories talk to PostgreSQL.
+
+```
+securewallet/
+├── app/
+│   ├── main.py            # creates the FastAPI app
+│   ├── config.py          # settings from environment variables
+│   ├── api/               # routers: auth, wallets, transfers, admin
+│   ├── services/          # ledger, transfers, auth, 2FA, fraud rules
+│   ├── repositories/      # database queries
+│   ├── models/            # SQLAlchemy tables
+│   ├── schemas/           # Pydantic request and response models
+│   └── security/          # tokens, password hashing, rate limits, audit log
+├── migrations/            # Alembic
+├── tests/                 # unit/, integration/, load/ (k6)
+├── docs/                  # OWASP review, design notes, screenshots
+├── docker-compose.yml
+└── pyproject.toml
+```
+
+A transfer always runs the same way:
+
+1. The client sends `POST /transfers` with a token and an `Idempotency-Key` header.
+2. The API checks the token, the rate limit and the request body.
+3. If that idempotency key was already used, it returns the saved response and stops.
+4. In one database transaction it locks both wallets (always in the same order, to avoid deadlocks), checks the balance, writes the transfer and its two ledger entries, and saves the idempotency key.
+5. After the commit, it writes the audit log entry and runs the fraud rules.
+
+**Tables**
+
+| Table | Holds | Key rule |
+| --- | --- | --- |
+| users | email, password hash, 2FA secret, failed logins, locked until | Password stored only as an Argon2 hash |
+| wallets | owner, currency (MAD), status | One wallet per user and currency |
+| transfers | from wallet, to wallet, amount, status, created at | Amount is a whole number of centimes, never a float |
+| ledger\_entries | wallet, transfer, amount (+ or −) | Every transfer writes two entries that sum to 0; rows are never edited |
+| idempotency\_keys | key, user, request hash, saved response | Same key + same request returns the first response |
+| refresh\_tokens | user, token hash, expires at, revoked | Revoked on logout and password change |
+| audit\_log | who, action, IP, time, details | Insert only: the app's database user cannot update or delete it |
+| fraud\_alerts | wallet, rule triggered, time, reviewed | Created by the fraud rules, reviewed by an admin |
+
+A wallet's balance is the sum of its ledger entries. It can be cached in the wallets table, but the ledger is always the source of truth.
+
+## Phases
+
+Six phases, each ending in something that works and is pushed to GitHub, so the project is showable at any point.
+
+### Phase 0 — Setup (week 1, first days)
+
+- [x] Create the GitHub repo, `pyproject.toml` with uv, and the folder structure above
+- [ ] Docker Compose with PostgreSQL and Redis
+- [ ] FastAPI app with a `/health` endpoint, settings from environment variables
+- [ ] Alembic connected, Ruff and pytest running
+
+Done when `docker compose up` starts everything and `/docs` shows Swagger.
+
+### Phase 1 — Accounts and ledger (weeks 1–2)
+
+- [ ] Register and log in (Argon2 hashing, 15-minute access tokens, refresh tokens)
+- [ ] Create a wallet, deposit (simulated, no real bank), view balance and history
+- [ ] Transfers between wallets with the double-entry ledger, amounts in centimes
+- [ ] Row locks in a fixed order; insufficient funds and same-wallet transfers rejected
+- [ ] Unit tests for the ledger rules, integration tests with Testcontainers
+
+Done when a test proves that after any set of transfers the ledger sums to the total deposited.
+
+### Phase 2 — Reliability (week 3)
+
+- [ ] `Idempotency-Key` on deposits and transfers, stored with the response
+- [ ] Concurrency test: 200 transfers at once from the same wallet, balance never negative
+- [ ] k6 load test: 500 simultaneous transfers, record requests per second and error count
+- [ ] Consistent JSON errors and request IDs in the logs
+
+Done when the load test shows zero balance errors and you have written down the real numbers.
+
+### Phase 3 — Security (weeks 4–5)
+
+- [ ] Two-factor login with pyotp: QR code setup, codes required at login and for large transfers
+- [ ] Rate limits in Redis (login, transfers) and account lockout after 5 failed logins
+- [ ] Refresh token rotation and revocation on logout and password change
+- [ ] Audit log for logins, transfers and settings changes, insert-only at the database level
+- [ ] Fraud rules: more than 5 transfers a minute, a transfer far above the user's usual amount, a new device followed by a large transfer
+- [ ] Admin endpoints to review alerts and freeze a wallet, with role checks
+- [ ] `docs/owasp-review.md`: each of the OWASP API Security Top 10 risks and how the app handles it
+
+Done when tests show: a user cannot read another user's wallet, a brute-force login is locked, and a burst of transfers creates an alert.
+
+### Phase 4 — Delivery (week 6)
+
+- [ ] GitHub Actions: Ruff, mypy, pytest, Bandit and pip-audit on every push
+- [ ] Production Dockerfile (non-root user, small image)
+- [ ] Deploy to a free host with a managed PostgreSQL, secrets in environment variables
+
+Done when every push runs the pipeline green and there is a live URL.
+
+### Phase 5 — Documentation (week 7)
+
+- [ ] README: what it does, architecture, how to run, API examples, test and load-test results
+- [ ] Short design notes: why double-entry, why idempotency keys, how locks avoid deadlocks
+- [ ] Seed script with demo users so a recruiter can try it in 2 minutes
+
+### Phase 6 — Optional frontend (week 8+)
+
+- [ ] Small React app: login with 2FA, wallet balance, send money, history, admin alerts page
+
+## Timeline
+
+| Week | Phase |
+| --- | --- |
+| 1 | 0 · Setup (first days), then 1 · Accounts and ledger |
+| 2 | 1 · Accounts and ledger |
+| 3 | 2 · Reliability |
+| 4–5 | 3 · Security |
+| 6 | 4 · Delivery |
+| 7 | 5 · Documentation |
+| 8+ | 6 · Frontend (optional) |
+
+Security gets the most time because it is what sets this project apart. If a week slips, push the optional frontend, never the tests.
+
+## Finish line and CV
+
+The project goes on the CV when all of these are true:
+
+- [ ] Live URL and public repo with a README a recruiter understands in 1 minute
+- [ ] CI pipeline green, with tests, Bandit and pip-audit
+- [ ] Load-test numbers recorded from your own run
+- [ ] OWASP review written
+- [ ] You can explain every part without looking at the code
+
+**CV entry** (replace the numbers in brackets with your real results):
+
+> **SecureWallet – Secure Payments API** | Personal project
+>
+> - Built a wallet and payments REST API (**Python, FastAPI, PostgreSQL, Redis**) with a double-entry ledger and amounts stored in integer centimes.
+> - Prevented double charges and race conditions with idempotency keys and row-level locking; load-tested at \[500\] concurrent transfers with zero balance errors.
+> - Implemented two-factor authentication (TOTP), Argon2 password hashing, token rotation, rate limiting and an insert-only audit log.
+> - Added rule-based fraud alerts and documented the API against the OWASP API Security Top 10.
+> - Set up CI with GitHub Actions (pytest, Testcontainers, Bandit, pip-audit) and deployed with Docker.
+
+**Questions to be ready for in interviews**
+
+- Why store money as integers and not floats?
+- What happens if two transfers leave the same wallet at the same moment?
+- How does an idempotency key stop a double charge when the network times out?
+- Why lock wallets in a fixed order?
+- Why is the balance calculated from the ledger instead of edited directly?
+- How does TOTP work, and where is the 2FA secret stored?
+- Which OWASP API risk was hardest to handle, and how did you test it?

@@ -12,7 +12,8 @@ from fastapi.responses import Response
 
 from app.config import get_settings
 
-# Swagger UI and ReDoc load scripts from a CDN, which "default-src 'none'" would block.
+# Swagger UI and ReDoc load scripts from a CDN, which "default-src 'none'" would block,
+# so these pages only get a frame-ancestors rule.
 _DOCS_PATHS = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc"})
 
 
@@ -22,13 +23,19 @@ async def _security_headers(
     response = await call_next(request)
     headers = response.headers
     headers.setdefault("X-Content-Type-Options", "nosniff")
-    headers.setdefault("X-Frame-Options", "DENY")
     headers.setdefault("Referrer-Policy", "no-referrer")
     # Responses carry balances, histories and tokens: no browser or proxy cache may keep them.
     headers.setdefault("Cache-Control", "no-store")
-    if request.url.path not in _DOCS_PATHS:
+    if request.url.path in _DOCS_PATHS:
+        # The docs page may be framed only by the sites listed in settings (none by default).
+        ancestors = get_settings().docs_frame_ancestors
+        headers.setdefault("Content-Security-Policy", f"frame-ancestors {ancestors}")
+        if ancestors == "'none'":
+            headers.setdefault("X-Frame-Options", "DENY")
+    else:
         # JSON needs no scripts, styles or frames: allow nothing at all.
         headers.setdefault("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+        headers.setdefault("X-Frame-Options", "DENY")
     if get_settings().app_env == "production":
         # HTTPS only, for a year, once a browser has seen the site over HTTPS. Not in
         # development, where the API runs on plain http://localhost.

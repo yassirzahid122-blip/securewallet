@@ -1,6 +1,13 @@
 from fastapi import APIRouter
+from fastapi.responses import RedirectResponse
 
 router = APIRouter(tags=["health"])
+
+
+@router.get("/", include_in_schema=False)
+def home() -> RedirectResponse:
+    """The API has no home page: send visitors to the interactive docs."""
+    return RedirectResponse("/docs")
 
 
 @router.get("/health")

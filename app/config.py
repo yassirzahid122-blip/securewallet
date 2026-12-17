@@ -34,10 +34,13 @@ class Settings(BaseSettings):
 
     redis_url: str = "redis://localhost:6379/0"
 
-    # How many proxies of our own stand in front of the app (Render: 1). The client IP is
+    # How many proxies of our own stand in front of the app (see docs/deploy.md). The client IP is
     # then read from X-Forwarded-For, counting that many entries from the right: entries
     # further left were written by the client and can be anything. 0 = no proxy.
     trusted_proxy_hops: int = Field(default=0, ge=0)
+    # Which sites may show the Swagger page inside a frame. 'none' everywhere by default;
+    # the Hugging Face Space page embeds the app, so production sets its address here.
+    docs_frame_ancestors: str = "'none'"
 
     # Signs the access tokens. Anyone who knows it can make valid tokens, so it lives
     # only in the environment, and must be long and random.

@@ -1,70 +1,86 @@
 # Deploying SecureWallet
 
-The live API runs on **Render** (free web service, built from `Dockerfile`), with a free
-**Neon** PostgreSQL and a free Render Key Value (Redis) for the rate limits. Everything
-except the secrets is described in [`render.yaml`](../render.yaml).
+The live API runs on **Hugging Face Spaces** (free Docker hosting, built from
+`Dockerfile`), with a free **Neon** PostgreSQL and a free **Upstash** Redis for the rate
+limits. None of the three asks for a card.
 
 | Piece | Where | Free-plan limits |
 | --- | --- | --- |
-| API | Render web service, Frankfurt | Sleeps after 15 minutes without requests; the next request waits about a minute |
-| PostgreSQL 17 | Neon, AWS Frankfurt | A small storage quota (see Neon's pricing page); the database pauses when idle and wakes again on the next query |
-| Redis | Render Key Value, Frankfurt | In memory only: a restart resets the one-minute rate-limit windows |
+| API | Hugging Face Space, *CPU basic* | Sleeps after about 48 hours without visits; the next visit rebuilds and wakes it |
+| PostgreSQL 17 | Neon | A small storage quota (see Neon's pricing page); the database pauses when idle and wakes on the next query |
+| Redis | Upstash | A daily command quota (see Upstash's pricing page); used only for rate-limit counters |
 
-Why not Render's own PostgreSQL: its free database is deleted after 30 days.
+How a change goes live: push to `main` → GitHub Actions runs the checks and the tests →
+only if both pass, the `deploy` job uploads the image's files to the Space → the Space
+rebuilds the image and restarts → on start the container runs `alembic upgrade head`,
+then Uvicorn.
+
+## Things to know before the first deploy
+
+- **A public Space shows its files.** The deploy job uploads only what the image is
+  built from (`app/`, `migrations/`, `Dockerfile`, `pyproject.toml`, `uv.lock`), but
+  anyone can read them. There are no secrets in them: those live in the Space settings.
+- Put Neon and Upstash in the region closest to where the Space runs: every request
+  makes several database round trips, so distance multiplies.
 
 ## First deploy
 
-1. **Neon:** create a project (PostgreSQL 17, region *AWS Europe Central 1 / Frankfurt*).
-   On *Connect*, turn **Connection pooling off** and copy the connection string
-   (`postgresql://…neon.tech/neondb?sslmode=require…`). The app keeps its own small pool,
-   and Alembic's migrations need a direct connection.
-2. **2FA encryption key:** generate a new one (don't reuse the one in your local `.env`):
+1. **Neon:** create a project with PostgreSQL 17. On *Connect*, turn **Connection
+   pooling off** and copy the connection string. The app keeps its own small pool, and
+   Alembic's migrations need a direct connection.
+2. **Upstash:** create a Redis database (free plan) and copy its `rediss://` URL (with
+   two s: TLS).
+3. **Two keys**, made on your machine in this folder:
 
    ```powershell
    uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
    ```
 
-3. **Render, without a card.** Render asks for a card to create a *Blueprint*, but not
-   for single free services, so create the two services by hand. `render.yaml` stays in
-   the repo as the written record of the same settings.
-   1. *New > Key Value*: name `securewallet-limits`, region *Frankfurt*, instance type
-      *Free*. When it is ready, copy its **Internal Key Value URL** (`redis://red-…:6379`).
-   2. *New > Web Service*: connect GitHub and pick the `securewallet` repository, branch
-      `main`, language *Docker*, region *Frankfurt*, instance type *Free*. Under
-      *Advanced*, set the health check path to `/health`.
-   3. Add these environment variables before clicking *Deploy*:
+   ```powershell
+   uv run python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
 
-      | Key | Value |
-      | --- | --- |
-      | `APP_ENV` | `production` |
-      | `DATABASE_URL` | Neon connection string (step 1) |
-      | `TOTP_ENCRYPTION_KEY` | the key from step 2 |
-      | `JWT_SECRET` | a new random value: `uv run python -c "import secrets; print(secrets.token_urlsafe(48))"` |
-      | `REDIS_URL` | the Internal Key Value URL |
-      | `TRUSTED_PROXY_HOPS` | `1` |
-      | `WEB_CONCURRENCY` | `1` |
-      | `DB_POOL_SIZE` | `5` |
-      | `DB_MAX_OVERFLOW` | `5` |
+   The first is `TOTP_ENCRYPTION_KEY`, the second `JWT_SECRET`. Make new ones: don't
+   reuse the values in your local `.env`.
+4. **Hugging Face:** create a Space named `securewallet`: SDK *Docker*, template
+   *Blank*, hardware *CPU basic (free)*, visibility *Public*. In the Space's *Settings*:
 
-   With a card on the account, *New > Blueprint* creates the same thing from `render.yaml`
-   in one step (it then asks only for `DATABASE_URL` and `TOTP_ENCRYPTION_KEY`).
+   | Kind | Name | Value |
+   | --- | --- | --- |
+   | Secret | `DATABASE_URL` | Neon connection string |
+   | Secret | `REDIS_URL` | Upstash `rediss://` URL |
+   | Secret | `TOTP_ENCRYPTION_KEY` | first key from step 3 |
+   | Secret | `JWT_SECRET` | second key from step 3 |
+   | Variable | `APP_ENV` | `production` |
+   | Variable | `TRUSTED_PROXY_HOPS` | `1` (checked after the first deploy, see below) |
+   | Variable | `DOCS_FRAME_ANCESTORS` | `https://huggingface.co` |
+   | Variable | `WEB_CONCURRENCY` | `1` |
+   | Variable | `DB_POOL_SIZE` | `5` |
+   | Variable | `DB_MAX_OVERFLOW` | `5` |
 
-The first build takes a few minutes. On every start the container runs
-`alembic upgrade head`, then Uvicorn. Every push to `main` deploys again.
+5. **A Hugging Face token for GitHub:** in Hugging Face, *Settings > Access Tokens >
+   Create new token*, type *Fine-grained*, with write access to this one Space only.
+6. **GitHub:** in the repository, *Settings > Secrets and variables > Actions*:
+   - secret `HF_TOKEN`: the token from step 5;
+   - variable `HF_SPACE`: `spaces/<your Hugging Face username>/securewallet`.
+
+The next push to `main` deploys. The API is then at
+`https://<username>-securewallet.hf.space` (Swagger at `/docs`; `/` redirects there).
 
 ## Settings that matter in production
 
-| Variable | Value on Render | Why |
-| --- | --- | --- |
-| `APP_ENV` | `production` | Turns on the HSTS header |
-| `TRUSTED_PROXY_HOPS` | `1` | Render's proxy appends the caller's IP to `X-Forwarded-For`; the app trusts that one entry only (see `app/security/client_ip.py`) |
-| `WEB_CONCURRENCY` | `1` | One Uvicorn process fits in 512 MB |
-| `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | `5`, `5` | At most 10 connections to Neon |
+| Variable | Why |
+| --- | --- |
+| `APP_ENV=production` | Turns on the HSTS header |
+| `TRUSTED_PROXY_HOPS` | How many entries at the right end of `X-Forwarded-For` were written by the host's proxies. The app reads the client IP there, so a client can't forge it (see `app/security/client_ip.py`). Checked on the live site by sending a fake `X-Forwarded-For` and reading the audit log |
+| `DOCS_FRAME_ANCESTORS` | The Space page shows the app in a frame; only the Swagger page may be framed, and only by huggingface.co |
+| `WEB_CONCURRENCY=1` | One Uvicorn process |
+| `DB_POOL_SIZE`, `DB_MAX_OVERFLOW` | At most 10 connections to Neon |
 
 ## Making an admin
 
-Render's free plan has no shell, so run the command from your machine against the live
-database, with Neon's connection string in the environment for that one command:
+The Space has no shell, so run the command from your machine against the live database,
+with Neon's connection string in the environment for that one command:
 
 ```powershell
 $env:DATABASE_URL = "<Neon connection string>"; uv run python -m app.cli make-admin you@example.com; Remove-Item Env:DATABASE_URL
@@ -74,8 +90,10 @@ The admin must turn on 2FA and log in with a code before any `/admin` route answ
 
 ## Rotating a secret
 
-- `JWT_SECRET`: change it in Render and redeploy. Every token stops working; users log in again.
+- `JWT_SECRET`: change it in the Space settings (the Space restarts). Every token stops
+  working; users log in again.
 - `TOTP_ENCRYPTION_KEY`: **don't** just replace it: the stored 2FA secrets were encrypted
   with the old key and could no longer be read. Rotating it needs a migration that
   decrypts with the old key and encrypts with the new one (Fernet's `MultiFernet`).
-- Neon password: reset it in Neon, then update `DATABASE_URL` in Render.
+- `HF_TOKEN`: create a new token, update the GitHub secret, delete the old token.
+- Neon or Upstash password: reset it there, then update the Space secret.

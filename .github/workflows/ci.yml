@@ -69,3 +69,41 @@ jobs:
       # GitHub's Ubuntu runners have Docker, so Testcontainers starts a real PostgreSQL 17
       # and Redis 8 here, as on a laptop. Test settings come from tests/conftest.py.
       - run: uv run pytest -q
+
+  # Ships the code to the Hugging Face Space, but only from main, only after both jobs
+  # above passed, and only once the Space is set up (repository variable HF_SPACE and
+  # secret HF_TOKEN, see docs/deploy.md). A red pipeline never reaches the live site.
+  deploy:
+    name: Deploy to Hugging Face Spaces
+    needs: [checks, tests]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.HF_SPACE != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Two deploys never run at once; a newer one waits for the older one to finish.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      # Only what the image is built from goes to the Space: no tests, docs or CI files.
+      # The Space's README is its settings page (Docker, port 8000).
+      - name: Collect the files the Space builds from
+        run: |
+          mkdir space
+          cp -r Dockerfile .dockerignore pyproject.toml uv.lock alembic.ini app migrations space/
+          cp deploy/huggingface/README.md space/README.md
+      # Values go through env, never pasted into the script with ${{ }}: that way nothing
+      # in them can be run as shell code. --delete "*" removes files deleted here.
+      - name: Upload to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+          COMMIT: ${{ github.sha }}
+        run: >-
+          uvx --from "huggingface_hub==2.7.0" hf upload "$HF_SPACE" space .
+          --repo-type space --delete "*" --commit-message "Deploy $COMMIT"

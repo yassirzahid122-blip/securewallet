@@ -1,6 +1,6 @@
 """The client's IP address, for rate limits and the audit log.
 
-Behind a proxy (Render, a load balancer), the connection comes from the proxy, and the
+Behind a proxy (a hosting platform, a load balancer), the connection comes from the proxy, and the
 real address is in the X-Forwarded-For header: "client, proxy1, proxy2". Each proxy
 appends the address it received the request from. Only the entries that our own proxies
 appended can be trusted: a client can send its own X-Forwarded-For with any address in

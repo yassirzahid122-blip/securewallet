@@ -44,7 +44,7 @@ def test_missing_required_setting_fails(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 def test_database_url_can_be_one_connection_string(monkeypatch: pytest.MonkeyPatch) -> None:
-    # What Neon or Render hand out: no driver in the scheme, TLS options in the query.
+    # What hosted databases such as Neon hand out: no driver in the scheme, TLS in the query.
     for name in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv(

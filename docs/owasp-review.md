@@ -203,7 +203,7 @@ Reviewed at the end of Phase 3 (Dec 16, 2026).
 - **Production (Phase 4):**
   - The image runs as a non-root user that can't change the code, without `--reload` or dev tools.
   - Every response carries `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store` and a CSP that allows nothing (except on the Swagger page, which loads its scripts from a CDN). Production adds HSTS.
-  - Behind Render's proxy, the client IP is read from the right end of `X-Forwarded-For`, so a forged header can't pick the IP the rate limits count.
+  - Behind the host's proxy, the client IP is read from the right end of `X-Forwarded-For`, so a forged header can't pick the IP the rate limits count.
   - CI runs Ruff, mypy, Bandit, pip-audit and every test on each push, with actions pinned to commit SHAs and a read-only token.
 
 **Tests:**

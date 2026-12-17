@@ -238,7 +238,7 @@ Reviewed at the end of Phase 3 (Dec 16, 2026).
 - Third-party code is still a supply chain: `uv.lock` pins every dependency with hashes.
 
 **Open:**
-- `pip-audit` and Bandit run in CI in Phase 4.
+- `pip-audit` and Bandit run in CI on every push; a new vulnerability in a locked dependency turns the pipeline red.
 - A real bank or card provider would need its own handling:
   - validate its webhook signatures;
   - treat its data as untrusted input;

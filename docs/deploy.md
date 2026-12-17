@@ -24,10 +24,30 @@ Why not Render's own PostgreSQL: its free database is deleted after 30 days.
    uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
    ```
 
-3. **Render:** sign in with GitHub and allow access to the `securewallet` repository. Then
-   *New > Blueprint*, pick the repository, and paste the two values when asked:
-   `DATABASE_URL` (step 1) and `TOTP_ENCRYPTION_KEY` (step 2). `JWT_SECRET` is generated
-   by Render. Click *Apply*.
+3. **Render, without a card.** Render asks for a card to create a *Blueprint*, but not
+   for single free services, so create the two services by hand. `render.yaml` stays in
+   the repo as the written record of the same settings.
+   1. *New > Key Value*: name `securewallet-limits`, region *Frankfurt*, instance type
+      *Free*. When it is ready, copy its **Internal Key Value URL** (`redis://red-…:6379`).
+   2. *New > Web Service*: connect GitHub and pick the `securewallet` repository, branch
+      `main`, language *Docker*, region *Frankfurt*, instance type *Free*. Under
+      *Advanced*, set the health check path to `/health`.
+   3. Add these environment variables before clicking *Deploy*:
+
+      | Key | Value |
+      | --- | --- |
+      | `APP_ENV` | `production` |
+      | `DATABASE_URL` | Neon connection string (step 1) |
+      | `TOTP_ENCRYPTION_KEY` | the key from step 2 |
+      | `JWT_SECRET` | a new random value: `uv run python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+      | `REDIS_URL` | the Internal Key Value URL |
+      | `TRUSTED_PROXY_HOPS` | `1` |
+      | `WEB_CONCURRENCY` | `1` |
+      | `DB_POOL_SIZE` | `5` |
+      | `DB_MAX_OVERFLOW` | `5` |
+
+   With a card on the account, *New > Blueprint* creates the same thing from `render.yaml`
+   in one step (it then asks only for `DATABASE_URL` and `TOTP_ENCRYPTION_KEY`).
 
 The first build takes a few minutes. On every start the container runs
 `alembic upgrade head`, then Uvicorn. Every push to `main` deploys again.

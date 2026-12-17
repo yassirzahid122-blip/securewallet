@@ -1,5 +1,6 @@
 # Render Blueprint: describes the live deployment, so it is reviewed and versioned like
-# code. In the Render Dashboard: New > Blueprint, pick this repository.
+# code. In the Render Dashboard: New > Blueprint, pick this repository. Blueprints need a
+# card on the account; without one, create the same two services by hand (docs/deploy.md).
 # The database is not here: it is a free Neon PostgreSQL (Render's free one is deleted
 # after 30 days). Its connection string goes in DATABASE_URL, typed in the dashboard.
 services:

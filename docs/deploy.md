@@ -25,6 +25,23 @@ then Uvicorn.
 
 ## First deploy
 
+### The quick way: the setup script
+
+You need accounts on Hugging Face, Neon and Upstash, a Neon project, an Upstash
+Redis database, and the GitHub CLI signed in (`gh auth login`). Then, in this folder:
+
+```powershell
+uv run --with huggingface_hub==2.7.0 python deploy/huggingface/setup_space.py
+```
+
+It asks for a Hugging Face write token, the Neon connection string (pooling off) and
+the Upstash `rediss://` URL. They are hidden as you paste them and never saved or
+printed. It makes the two keys itself, creates the Space, fills in the table below,
+sets the GitHub variable `HF_SPACE`, then asks you for a fine-grained token for the
+GitHub secret `HF_TOKEN`. Delete the write token afterwards.
+
+### By hand
+
 1. **Neon:** create a project with PostgreSQL 17. On *Connect*, turn **Connection
    pooling off** and copy the connection string. The app keeps its own small pool, and
    Alembic's migrations need a direct connection.

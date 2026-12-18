@@ -107,12 +107,12 @@ footer{color:var(--soft);font-size:14px}
   <div>
    <h1>SecureWallet progress</h1>
    <p class="meta">Python wallet and payments API · updated Dec 18, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
-   <p class="verdict">Phase 4 is done: every push runs lint, types, two security scanners and 189 tests, and a fresh clone runs with <code>docker compose up</code>. There is no live URL: hosting was dropped on purpose.</p>
+   <p class="verdict">Phase 5 is done: the README explains the project in a minute, design notes cover the three key decisions, and one command gives a visitor two demo users to try in Swagger.</p>
    <div class="figs">
-    <div><b>5 of 7</b><span>phases done</span></div>
-    <div><b>189</b><span>tests passing</span></div>
-    <div><b>5</b><span>checks on every push</span></div>
-    <div><b>34</b><span>commits pushed</span></div>
+    <div><b>6 of 7</b><span>phases done</span></div>
+    <div><b>192</b><span>tests passing</span></div>
+    <div><b>0</b><span>centimes lost under load</span></div>
+    <div><b>38</b><span>commits pushed</span></div>
    </div>
   </div>
 
@@ -132,6 +132,39 @@ footer{color:var(--soft);font-size:14px}
 
 <main class="band" style="padding-top:0">
  <div class="wrap">
+
+ <section class="panel" id="phase-5">
+  <div class="head">
+   <h2>Phase 5 · Documentation</h2>
+   <span class="tag">Done Dec 18, 2026</span>
+  </div>
+  <p><b>Done when</b> PLAN.md gives no separate check for this phase, so it was held to its three tasks plus green tests. <b>Result:</b> all three are ticked, 192 tests pass locally and in CI run <a href="https://github.com/yassirzahid122-blip/securewallet/actions/runs/50282757357">50282757357</a>, and the README's Swagger steps were followed by hand with the demo user.</p>
+
+  <h3>What was built</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-5"></tbody></table></div>
+
+  <h3>The demo users, tried for real</h3>
+  <p>On the dev stack, then in Swagger as a visitor would.</p>
+  <div class="tbl"><table class="stack"><thead><tr><th>Step</th><th>Answer</th></tr></thead><tbody id="live-5"></tbody></table></div>
+
+  <div class="cols">
+   <div>
+    <h3>Checks that passed</h3>
+    <ul class="checks" id="checks-5"></ul>
+   </div>
+   <div>
+    <h3>Try it yourself</h3>
+    <div class="copy"><span style="color:var(--soft);font-size:14px">With the stack running</span><button class="cp" data-for="cmd5" type="button">Copy</button></div>
+<pre id="cmd5">docker compose exec api python -m app.cli seed-demo</pre>
+    <p style="margin-top:12px;font-size:15px;color:var(--soft)">Then open <code>http://localhost:8000/docs</code>, click <b>Authorize</b> and log in as <code>demo-ali@example.com</code> with <code>demo-password-123</code>. Read <code>README.md</code> and <code>docs/design-notes.md</code> on GitHub to see them as a visitor will.</p>
+    <h3>Things to know</h3>
+    <ul class="notes" id="notes-5"></ul>
+   </div>
+  </div>
+
+  <h3>Be ready to explain</h3>
+  <dl id="explain-5"></dl>
+ </section>
 
  <section class="panel" id="phase-4">
   <div class="head">
@@ -382,11 +415,114 @@ uv run pytest</pre>
 const repo='https://github.com/yassirzahid122-blip/securewallet/commit/';
 const phases=[
  ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","done"],["3","Security","done"],
- ["4","Delivery","done"],["5","Documentation","next"],["6","Frontend (optional)",""]];
+ ["4","Delivery","done"],["5","Documentation","done"],["6","Frontend (optional)","next"]];
 document.getElementById('track').innerHTML=phases.map(([n,t,s])=>
  `<a href="${s==='done'?'#phase-'+n:'#track'}" class="${s}"><span class="n">Phase ${n}</span><span class="t">${t}</span><span class="s">${s==='done'?'Done':s==='next'?'Up next':'Not started'}</span><div class="bar"></div></a>`).join('');
 
 const data={
+ "5":{
+ "tasks": [
+  [
+   "Seed script",
+   "<code>python -m app.cli seed-demo</code> makes Ali and Sara, wallets, deposits and three transfers, through the normal services, so the ledger and audit log are real. Running it again changes nothing. It refuses to run in production, because the password is public. 3 new tests.",
+   "40bc7af"
+  ],
+  [
+   "Design notes",
+   "<code>docs/design-notes.md</code>: why a double-entry ledger, why idempotency keys, and how locking lowest id first stops double spending and deadlocks. Each says what it costs and which test proves it.",
+   "a9977e2"
+  ],
+  [
+   "Full README",
+   "A numbers table, how to run it, the two-minute try with demo users, an architecture diagram and folder map, API examples with real responses, and test and load-test results.",
+   "c45f5a3"
+  ]
+ ],
+ "live": [
+  [
+   "<code>seed-demo</code> on the dev stack",
+   "Ali, wallet 860: 4,625.50 MAD; Sara, wallet 861: 1,374.50 MAD"
+  ],
+  [
+   "<code>seed-demo</code> again",
+   "\"Demo users already exist, nothing changed\""
+  ],
+  [
+   "Swagger <b>Authorize</b> as <code>demo-ali@example.com</code>",
+   "Authorized"
+  ],
+  [
+   "Swagger <code>GET /wallets</code>",
+   "200, wallet 860, balance 462550 centimes"
+  ],
+  [
+   "Sara sends 4,000.00 MAD (she has 1,374.50)",
+   "409 <code>insufficient_funds</code>"
+  ]
+ ],
+ "checks": [
+  [
+   "uv run pytest",
+   "192 passed in 115 s (75 unit, 117 integration)"
+  ],
+  [
+   "CI on GitHub, latest push",
+   "Lint, types and scans in 22 s; tests in 1 min 48 s; deploy skipped"
+  ],
+  [
+   "Ruff, Ruff format, mypy strict, Bandit",
+   "All clean, 50 source files"
+  ],
+  [
+   "Seed tests",
+   "Demo users log in with the right balances and 4 history rows; a second run changes nothing; production refuses"
+  ],
+  [
+   "README API examples",
+   "Every response shown was captured from the running stack"
+  ],
+  [
+   "Design notes against the code",
+   "Each claim checked against the code and tests; one status code fixed (a missing key gets 422, not 400)"
+  ]
+ ],
+ "notes": [
+  "<b>Not checked yet:</b> how GitHub draws the README's architecture diagram. The repo is private and the browser here isn't signed in to GitHub, and auto mode blocked rendering it another way. Open the README on GitHub and look under <i>Architecture</i>.",
+  "To meet the Finish line, the repo has to be public. That's your call, from <i>Settings &gt; General &gt; Danger Zone</i> on GitHub. Nothing secret is in it: settings come from <code>.env</code>, which is ignored.",
+  "Demo users exist in your dev database now. <code>docker compose down -v</code> wipes them with everything else.",
+  "Phase 6, a small React frontend, is optional in PLAN.md. The Finish line doesn't need it."
+ ],
+ "explain": [
+  [
+   "Why seed through the services instead of SQL inserts?",
+   "Inserts would skip the rules: the two ledger entries, the audit rows, the password hashing. Going through the same code as the API means the demo data can't be something the API itself could never produce."
+  ],
+  [
+   "Why does the seed refuse to run in production?",
+   "The demo password is in the README. A production server with those users would have an account anyone can log into."
+  ],
+  [
+   "Why make the seed safe to run twice?",
+   "People run setup steps again when unsure. If a second run added more money or more users, the demo would drift and the balances in the README would be wrong."
+  ],
+  [
+   "Summarise double-entry in one sentence.",
+   "Money is never edited, only moved: each movement writes a minus and a plus that sum to zero, and a balance is the sum of a wallet's rows."
+  ],
+  [
+   "Summarise idempotency keys in one sentence.",
+   "The client names each payment once and repeats the name on retries; the server saves the answer with the payment, in one transaction, and replays it for any repeat."
+  ],
+  [
+   "Summarise the lock ordering in one sentence.",
+   "Both wallets are locked before checking the balance, always lowest id first, so no two transfers can each hold one lock and wait for the other."
+  ],
+  [
+   "What would you change at a much bigger scale?",
+   "Balance snapshots, so a balance doesn't sum every row ever; a job deleting old idempotency keys; and the fraud rules in a background worker instead of after the commit."
+  ]
+ ]
+},
  "4":{
  "tasks": [
   [
@@ -884,6 +1020,7 @@ for(const [n,d] of Object.entries(data)){
  document.getElementById('notes-'+n).innerHTML=d.notes.map(x=>`<li>${x}</li>`).join('');
  document.getElementById('explain-'+n).innerHTML=d.explain.map(([q,a])=>`<dt>${q}</dt><dd>${a}</dd>`).join('');
 }
+document.getElementById('live-5').innerHTML=data["5"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-4').innerHTML=data["4"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-3').innerHTML=data["3"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('eps').innerHTML=data["1"].eps.map(([m,p])=>`<p><span>${m}</span><code>${p}</code></p>`).join('');

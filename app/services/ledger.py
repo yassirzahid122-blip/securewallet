@@ -20,14 +20,24 @@ def entries_for(from_wallet_id: int, to_wallet_id: int, amount: int) -> list[tup
 
 
 def record_movement(
-    session: Session, *, kind: str, from_wallet_id: int, to_wallet_id: int, amount: int
+    session: Session,
+    *,
+    kind: str,
+    from_wallet_id: int,
+    to_wallet_id: int,
+    amount: int,
+    note: str | None = None,
 ) -> Transfer:
     """Add a transfer and its two ledger entries to the session (the caller commits).
 
     The caller must already hold the locks it needs on the wallets involved.
     """
     transfer = Transfer(
-        kind=kind, from_wallet_id=from_wallet_id, to_wallet_id=to_wallet_id, amount=amount
+        kind=kind,
+        from_wallet_id=from_wallet_id,
+        to_wallet_id=to_wallet_id,
+        amount=amount,
+        note=note,
     )
     session.add(transfer)
     session.flush()  # gets transfer.id from the database for the entries below

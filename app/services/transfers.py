@@ -37,6 +37,7 @@ def transfer(
     to_wallet_id: int,
     amount: int,
     before_commit: Callable[[Transfer], None] | None = None,
+    note: str | None = None,
 ) -> Transfer:
     """Move `amount` centimes from one of the user's wallets to another user wallet.
 
@@ -78,6 +79,7 @@ def transfer(
             from_wallet_id=source.id,
             to_wallet_id=destination.id,
             amount=amount,
+            note=note,
         )
         audit.record(
             session,

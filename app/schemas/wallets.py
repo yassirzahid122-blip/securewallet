@@ -36,6 +36,7 @@ class TransferOut(BaseModel):
     from_wallet_id: int
     to_wallet_id: int
     amount: int
+    note: str | None
     status: str
     created_at: datetime
 
@@ -48,6 +49,7 @@ class HistoryItemOut(BaseModel):
     kind: str
     amount: int = Field(description="Signed centimes: negative when money left the wallet")
     counterparty_wallet_id: int | None
+    note: str | None
     counterparty_name: str | None = Field(
         description='Short name of the other wallet\'s owner ("Sara B."), if they set one'
     )

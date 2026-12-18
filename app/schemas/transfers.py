@@ -2,6 +2,7 @@ from typing import Self
 
 from pydantic import BaseModel, model_validator
 
+from app.schemas.text import Note
 from app.schemas.wallets import Centimes
 
 
@@ -9,6 +10,7 @@ class TransferRequest(BaseModel):
     from_wallet_id: int
     to_wallet_id: int
     amount: Centimes
+    note: Note | None = None
 
     @model_validator(mode="after")
     def different_wallets(self) -> Self:

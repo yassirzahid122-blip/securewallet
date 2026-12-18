@@ -37,6 +37,7 @@ class HistoryItem:
     kind: str  # "deposit", "transfer_in" or "transfer_out"
     amount: int  # signed centimes
     counterparty_wallet_id: int | None
+    note: str | None
     counterparty_name: str | None
     created_at: datetime
 
@@ -138,7 +139,7 @@ def history(
 ) -> list[HistoryItem]:
     wallet = get_owned(session, user_id, wallet_id)
     rows = []
-    for entry_id, transfer_id, amount, kind, from_id, to_id, created_at in wallets.history(
+    for entry_id, transfer_id, amount, kind, from_id, to_id, note, created_at in wallets.history(
         session, wallet.id, limit, offset
     ):
         if kind == "deposit":
@@ -147,11 +148,13 @@ def history(
             label, counterparty = "transfer_out", to_id
         else:
             label, counterparty = "transfer_in", from_id
-        rows.append((entry_id, transfer_id, label, amount, counterparty, created_at))
+        rows.append((entry_id, transfer_id, label, amount, counterparty, note, created_at))
     names = people.names_for_wallets(session, (row[4] for row in rows if row[4] is not None))
     return [
-        HistoryItem(entry, transfer, label, amount, other, names.get(other) if other else None, at)
-        for entry, transfer, label, amount, other, at in rows
+        HistoryItem(
+            entry, transfer, label, amount, other, note, names.get(other) if other else None, at
+        )
+        for entry, transfer, label, amount, other, note, at in rows
     ]
 
 

@@ -1,18 +1,11 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+
+from app.schemas.text import FullName
 
 # Six digits, as authenticator apps show them.
 TotpCode = Annotated[str, Field(pattern=r"^[0-9]{6}$")]
-
-# A person's name: trimmed, 1 to 80 characters, no control characters (a newline or a
-# NUL byte in a name only ever serves to break a log line or a receipt).
-FullName = Annotated[
-    str,
-    StringConstraints(
-        strip_whitespace=True, min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$"
-    ),
-]
 
 
 class RegisterRequest(BaseModel):

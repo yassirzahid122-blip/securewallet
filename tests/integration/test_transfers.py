@@ -239,3 +239,49 @@ def test_opposite_transfers_at_once_do_not_deadlock(
     a, b = _balance(client, ali), _balance(client, sara)
     assert a >= 0 and b >= 0
     assert a + b == 10_000  # money only moved, none created or lost
+
+
+def test_a_note_travels_with_the_transfer_to_both_sides(
+    client: TestClient, open_account: Callable[[str, int], Account]
+) -> None:
+    ali = open_account("ali@example.com", 10_000)
+    sara = open_account("sara@example.com", 0)
+
+    response = client.post(
+        "/transfers",
+        json={
+            "from_wallet_id": ali.wallet_id,
+            "to_wallet_id": sara.wallet_id,
+            "amount": 2_500,
+            "note": "  Dinner at Café Clock ",
+        },
+        headers=ali.headers,
+    )
+
+    assert response.status_code == 201
+    assert response.json()["note"] == "Dinner at Café Clock"
+    sent = client.get(f"/wallets/{ali.wallet_id}/history", headers=ali.headers).json()[0]
+    received = client.get(f"/wallets/{sara.wallet_id}/history", headers=sara.headers).json()[0]
+    assert sent["note"] == received["note"] == "Dinner at Café Clock"
+
+
+@pytest.mark.parametrize("note", ["", "x" * 141, "Rent\r\nfrom_wallet_id: 1"])
+def test_bad_notes_are_refused_and_move_no_money(
+    client: TestClient, open_account: Callable[[str, int], Account], note: str
+) -> None:
+    ali = open_account("ali@example.com", 10_000)
+    sara = open_account("sara@example.com", 0)
+
+    response = client.post(
+        "/transfers",
+        json={
+            "from_wallet_id": ali.wallet_id,
+            "to_wallet_id": sara.wallet_id,
+            "amount": 2_500,
+            "note": note,
+        },
+        headers=ali.headers,
+    )
+
+    assert response.status_code == 422
+    assert _balance(client, ali) == 10_000

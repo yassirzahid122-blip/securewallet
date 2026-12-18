@@ -67,6 +67,8 @@ class Transfer(Base):
     to_wallet_id: Mapped[int] = mapped_column(ForeignKey("wallets.id"), index=True)
     # Whole centimes (1 MAD = 100). Never a float: 0.1 + 0.2 != 0.3 in floating point.
     amount: Mapped[int] = mapped_column(BigInteger)
+    # What the payment is for ("Rent", "Dinner"), written by the sender. Both sides see it.
+    note: Mapped[str | None] = mapped_column(String(140))
     status: Mapped[str] = mapped_column(String(10), server_default="completed")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

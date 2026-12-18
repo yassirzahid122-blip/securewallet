@@ -65,7 +65,7 @@ def balance(session: Session, wallet_id: int) -> int:
 
 def history(
     session: Session, wallet_id: int, limit: int, offset: int
-) -> Sequence[Row[int, int, int, str, int, int, datetime]]:
+) -> Sequence[Row[int, int, int, str, int, int, str | None, datetime]]:
     """The wallet's ledger entries with their transfer, newest first."""
     return session.execute(
         select(
@@ -75,6 +75,7 @@ def history(
             Transfer.kind,
             Transfer.from_wallet_id,
             Transfer.to_wallet_id,
+            Transfer.note,
             LedgerEntry.created_at,
         )
         .join(Transfer, Transfer.id == LedgerEntry.transfer_id)

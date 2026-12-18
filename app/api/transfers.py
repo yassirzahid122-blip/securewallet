@@ -76,6 +76,7 @@ def create_transfer(
             body.to_wallet_id,
             body.amount,
             before_commit=save_key,
+            note=body.note,
         )
 
     request_hash = idempotency.fingerprint("POST", "/transfers", body.model_dump(mode="json"))

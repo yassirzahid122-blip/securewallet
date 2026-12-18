@@ -34,5 +34,6 @@ Python 3.12+, uv, FastAPI, Pydantic, PostgreSQL, SQLAlchemy 2.0, Alembic, Redis,
 - Production image: `docker build -t securewallet .` (deploy steps in `docs/deploy.md`: Hugging Face Spaces, Neon, Upstash)
 - Start only the database and Redis: `docker compose up -d db redis`
 - Run the tests: `uv run pytest`
+- Web app: `npm --prefix frontend run dev` (http://localhost:5173, API must be running); tests `npm --prefix frontend test`
 - Lint, format check and type-check: `uv run ruff check . && uv run ruff format --check . && uv run mypy app`
 - New migration: `uv run alembic revision --autogenerate -m "message"`, then `uv run alembic upgrade head`

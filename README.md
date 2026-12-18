@@ -7,17 +7,17 @@ no lost or invented money under heavy concurrency, and the security a real payme
 service needs.
 
 **Stack:** Python 3.12, FastAPI, PostgreSQL 17, SQLAlchemy 2, Alembic, Redis, pytest with
-Testcontainers, k6, Docker Compose, GitHub Actions.
+Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScript, Vite, Vitest.
 
 | In numbers | |
 | --- | --- |
 | Transfers fired at the same moment, money lost or created | 500, **0 centimes** in every run |
-| Tests, run on every push against real PostgreSQL and Redis | **192** (75 unit, 117 integration) |
+| Tests, run on every push | **192** for the API, against real PostgreSQL and Redis; **37** for the web app |
 | OWASP API Security Top 10 (2023) risks reviewed | **10 / 10** |
-| Checks on every push | Ruff, mypy strict, Bandit, pip-audit, pytest |
+| Checks on every push | Ruff, mypy strict, Bandit, pip-audit, pytest; TypeScript, Vitest, npm audit |
 
 **Contents:** [What it does](#what-it-does) · [Run it](#run-it) ·
-[Try it in two minutes](#try-it-in-two-minutes) · [Architecture](#architecture) ·
+[Try it in two minutes](#try-it-in-two-minutes) · [Web app](#web-app) · [Architecture](#architecture) ·
 [API examples](#api-examples) · [How it's tested](#how-its-tested) ·
 [Design notes](docs/design-notes.md)
 
@@ -86,6 +86,35 @@ The seed refuses to run when `APP_ENV=production`, since the demo password is pu
 Running it twice changes nothing.
 
 ![The Swagger page listing all endpoints](docs/images/swagger.png)
+
+## Web app
+
+A small React app on top of the API: log in (with the 2FA code step), see the balance
+and the ledger with a running balance, send money, and, for admins, review fraud alerts.
+It needs [Node.js](https://nodejs.org/) 22.12 or later. With the API running:
+
+```powershell
+npm --prefix frontend install
+```
+
+```powershell
+npm --prefix frontend run dev
+```
+
+Open http://localhost:5173 and log in as `demo-ali@example.com`.
+
+![The wallet page: the balance, the send form and the ledger](docs/images/web-app.png)
+
+- **Tokens stay in memory**, never in `localStorage`, so a script injected into the page
+  can't read a refresh token. Reloading the page logs you out; that's the trade-off.
+- **One refresh at a time.** When the 15-minute access token expires, parallel requests
+  wait for a single refresh. Two refreshes would reuse one refresh token, and the API
+  treats that as theft and ends every session.
+- **One Idempotency-Key per payment.** Pressing Send again after a timeout reuses the
+  key, so the API replays the first answer instead of paying twice.
+- **Amounts are parsed as text into integer centimes**, never through floating point.
+- The dev server forwards `/api` to the API, so the browser sees one origin and the API
+  needs no CORS settings.
 
 ## Scripted walkthrough
 
@@ -165,6 +194,7 @@ migrations/       Alembic, including the insert-only triggers
 tests/unit        no database
 tests/integration real PostgreSQL 17 and Redis 8 in Testcontainers
 tests/load        the k6 script
+frontend/         the React web app and its tests
 ```
 
 **Data model:** `users` own `wallets` (one per currency). A `transfers` row records a

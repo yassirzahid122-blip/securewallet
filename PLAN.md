@@ -140,7 +140,7 @@ Done when every push runs the pipeline green and a fresh clone runs with one com
 
 ### Phase 6 — Optional frontend (week 8+)
 
-- [ ] Small React app: login with 2FA, wallet balance, send money, history, admin alerts page
+- [x] Small React app: login with 2FA, wallet balance, send money, history, admin alerts page
 
 ## Timeline
 

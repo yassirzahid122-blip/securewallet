@@ -127,9 +127,10 @@ Done when tests show: a user cannot read another user's wallet, a brute-force lo
 
 - [x] GitHub Actions: Ruff, mypy, pytest, Bandit and pip-audit on every push
 - [x] Production Dockerfile (non-root user, small image)
-- [ ] Deploy to a free host with a managed PostgreSQL, secrets in environment variables
+- [x] Runs with one command (`docker compose up`) and a README with a live demo run;
+  hosting dropped to avoid paid-card and account setup (deploy script and guide kept, switched off)
 
-Done when every push runs the pipeline green and there is a live URL.
+Done when every push runs the pipeline green and a fresh clone runs with one command, with the demo in the README.
 
 ### Phase 5 — Documentation (week 7)
 
@@ -159,7 +160,7 @@ Security gets the most time because it is what sets this project apart. If a wee
 
 The project goes on the CV when all of these are true:
 
-- [ ] Live URL and public repo with a README a recruiter understands in 1 minute
+- [ ] Public repo with a README a recruiter understands in 1 minute, running with one command
 - [ ] CI pipeline green, with tests, Bandit and pip-audit
 - [ ] Load-test numbers recorded from your own run
 - [ ] OWASP review written

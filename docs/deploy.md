@@ -1,6 +1,10 @@
 # Deploying SecureWallet
 
-The live API runs on **Hugging Face Spaces** (free Docker hosting, built from
+> **Status: not deployed.** The project runs locally with `docker compose up`. This
+> guide and `deploy/huggingface/setup_space.py` are ready if a live URL is wanted later;
+> until the GitHub variable `HF_SPACE` is set, the CI `deploy` job is skipped.
+
+The API can run on **Hugging Face Spaces** (free Docker hosting, built from
 `Dockerfile`), with a free **Neon** PostgreSQL and a free **Upstash** Redis for the rate
 limits. None of the three asks for a card.
 

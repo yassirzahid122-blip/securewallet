@@ -1,12 +1,51 @@
 import { useCallback, useEffect, useState } from "react";
 
+import { AdminChecks } from "./AdminChecks";
+import { AdminInbox } from "./AdminInbox";
 import { type Alert, type Api, ApiError } from "./api";
 import { formatMad } from "./money";
+
+type Section = "alerts" | "checks" | "messages";
+
+const SECTIONS: { id: Section; label: string }[] = [
+  { id: "alerts", label: "Fraud alerts" },
+  { id: "checks", label: "Check deposits" },
+  { id: "messages", label: "Messages" },
+];
+
+/** The bank's side: every route behind it needs an admin who logged in with a 2FA code. */
+export function AdminPage({ api }: { api: Api }) {
+  const [section, setSection] = useState<Section>("alerts");
+  return (
+    <div className="page admin-page">
+      <header className="greeting">
+        <h1>Bank admin</h1>
+        <p>Review flagged payments and checks, and answer customers.</p>
+      </header>
+      <div className="segmented tabs" role="tablist" aria-label="Admin sections">
+        {SECTIONS.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            role="tab"
+            aria-selected={section === item.id}
+            onClick={() => setSection(item.id)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+      {section === "alerts" && <FraudAlerts api={api} />}
+      {section === "checks" && <AdminChecks api={api} />}
+      {section === "messages" && <AdminInbox api={api} />}
+    </div>
+  );
+}
 
 type Status = "open" | "reviewed";
 type Decision = { resolution: "confirmed" | "dismissed"; freeze: boolean };
 
-export function AdminPage({ api }: { api: Api }) {
+function FraudAlerts({ api }: { api: Api }) {
   const [status, setStatus] = useState<Status>("open");
   const [alerts, setAlerts] = useState<Alert[] | null>(null);
   const [error, setError] = useState("");
@@ -36,10 +75,9 @@ export function AdminPage({ api }: { api: Api }) {
 
   return (
     <section className="admin">
-      <h1>Fraud alerts</h1>
-      <p className="lede">
+      <p className="muted">
         The rules never block a payment. They flag it here, and you decide: dismiss it, or confirm it and
-        freeze the wallet so it can't send money.
+        freeze the account so it can't send money.
       </p>
       <div className="segmented" role="group" aria-label="Which alerts">
         {(["open", "reviewed"] as const).map((value) => (
@@ -60,7 +98,7 @@ export function AdminPage({ api }: { api: Api }) {
           <thead>
             <tr>
               <th scope="col">Raised</th>
-              <th scope="col">User and wallet</th>
+              <th scope="col">Customer and account</th>
               <th scope="col">Why</th>
               <th scope="col">{status === "open" ? "Decision" : "Outcome"}</th>
             </tr>
@@ -72,7 +110,7 @@ export function AdminPage({ api }: { api: Api }) {
                 <td>
                   {alert.user_email}
                   <br />
-                  <span className="muted">wallet {alert.wallet_id}, transfer {alert.transfer_id}</span>
+                  <span className="muted">account {alert.wallet_id}, transfer {alert.transfer_id}</span>
                 </td>
                 <td>{explain(alert)}</td>
                 <td>
@@ -116,11 +154,12 @@ function explain(alert: Alert): string {
   }
 }
 
-function adminError(caught: unknown): string {
+export function adminError(caught: unknown): string {
   if (!(caught instanceof ApiError)) return "Can't reach the server.";
   if (caught.code === "two_factor_login_required") {
     return "Admin pages need a two-factor login. Log out, then log in again with your code.";
   }
   if (caught.code === "alert_already_reviewed") return "Another admin already reviewed that alert.";
+  if (caught.code === "check_already_reviewed") return "Another admin already reviewed that check.";
   return caught.message;
 }

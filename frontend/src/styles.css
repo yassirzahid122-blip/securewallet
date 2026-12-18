@@ -790,8 +790,7 @@ button.link {
 /* Activity feed */
 
 .activity,
-.send,
-.security-card {
+.send {
   background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: 16px;
@@ -930,29 +929,6 @@ button.link {
   width: 100%;
 }
 
-.security-card {
-  display: flex;
-  gap: 0.9rem;
-  align-items: flex-start;
-}
-
-.security-card > .icon {
-  color: var(--saffron-deep);
-}
-
-.security-card.on > .icon {
-  color: var(--money-in);
-}
-
-.security-card h2 {
-  font-size: var(--step-0);
-  margin-bottom: 0.25rem;
-}
-
-.security-card p {
-  margin-bottom: 0.5rem;
-}
-
 table {
   width: 100%;
   border-collapse: collapse;
@@ -982,75 +958,12 @@ tbody tr:last-child td {
   white-space: nowrap;
 }
 
-/* Security: a status card, settings rows that open in place, and the always-on list. */
+/* Settings: rows that open in place. */
 
-.security {
+.settings-page {
   display: grid;
-  gap: 1.5rem;
-  max-width: 48rem;
-}
-
-.status-card {
-  display: flex;
-  gap: 1.25rem;
-  align-items: flex-start;
-  padding: 1.5rem 1.75rem;
-  border-radius: 20px;
-  background: var(--zellige) right -14px top -14px / 56px 56px, var(--night);
-  color: #fff;
-  box-shadow: 0 20px 40px -24px rgb(21 33 102 / 0.8);
-}
-
-.status-card h2 {
-  color: #fff;
-  font-size: var(--step-1);
-  margin-bottom: 0.3rem;
-}
-
-.status-card p {
-  color: #dfe5ff;
-  margin-bottom: 0.9rem;
-}
-
-.status-icon {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 3.5rem;
-  height: 3.5rem;
-  border-radius: 50%;
-  background: var(--saffron);
-  color: var(--ink);
-}
-
-.status-card.good .status-icon {
-  background: #3ccf8e;
-}
-
-.meter {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.35rem;
-  max-width: 14rem;
-}
-
-.meter span {
-  height: 0.4rem;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 0.2);
-}
-
-.meter span.on {
-  background: var(--saffron);
-}
-
-.status-card.good .meter span.on {
-  background: #3ccf8e;
-}
-
-.status-card .meter-label {
-  font-size: var(--step--1);
-  margin: 0.4rem 0 0;
+  gap: 0.75rem;
+  max-width: 52rem;
 }
 
 .settings {
@@ -1203,41 +1116,6 @@ tbody tr:last-child td {
   font-size: var(--step-0);
   letter-spacing: 0.05em;
   word-break: break-all;
-}
-
-.always-on {
-  padding: 1.35rem 1.6rem;
-  border-radius: 16px;
-  border: 1px solid var(--rule);
-  background: var(--surface);
-}
-
-.always-on h2 {
-  font-size: var(--step-1);
-}
-
-.always-on ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 1rem;
-}
-
-.always-on li {
-  display: flex;
-  gap: 0.85rem;
-  align-items: flex-start;
-  color: var(--ink-soft);
-}
-
-.always-on li b {
-  color: var(--ink);
-}
-
-.always-on .icon {
-  color: var(--majorelle);
-  margin-top: 0.15rem;
 }
 
 /* Admin */
@@ -2076,12 +1954,6 @@ select {
     padding: 1rem;
   }
 
-  .status-card {
-    flex-direction: column;
-    gap: 0.9rem;
-    padding: 1.25rem;
-  }
-
   .setting-row {
     grid-template-columns: auto minmax(0, 1fr);
     padding: 1rem;
@@ -2139,5 +2011,834 @@ select {
 
   .done-check path {
     stroke-dashoffset: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Atlas Savings & Trust: the bank pages (dashboard, accounts, transfer, deposit,
+ * help, settings and the bank's admin).
+ * ------------------------------------------------------------------------- */
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+/* The bank's mark: the A of Atlas on a saffron coin. */
+.brand-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  background: var(--saffron);
+  color: var(--night);
+  font-family: var(--display);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.brand-name {
+  font-size: 1.05rem;
+  line-height: 1.15;
+}
+
+.demo-tag {
+  margin: 0;
+  padding: 0 0.75rem;
+  font-size: 0.75rem;
+  color: #aab3dc;
+}
+
+.login-art .demo-tag {
+  padding: 0;
+  color: #c4cbec;
+}
+
+.page {
+  max-width: 78rem;
+}
+
+.page > .greeting {
+  margin-bottom: 1.5rem;
+}
+
+.page-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem);
+  gap: 1.5rem clamp(1.25rem, 3vw, 2.25rem);
+  align-items: start;
+}
+
+.stack {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0 0.5rem -0.35rem;
+  padding: 0.25rem 0.35rem;
+  border: none;
+  background: none;
+  color: var(--majorelle);
+  font-weight: 600;
+}
+
+/* A savings account's card is night blue, so checking and savings tell apart at a glance. */
+.account-card.savings {
+  background: var(--zellige) right -14px top -14px / 56px 56px, var(--night);
+}
+
+:root[data-theme="dark"] .account-card.savings {
+  background: var(--zellige) right -14px top -14px / 56px 56px, #0a2a4f;
+}
+
+/* Accounts on the dashboard */
+
+.accounts,
+.side-card,
+.chat,
+.review-card,
+.open-account {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+}
+
+.accounts {
+  padding: 1.35rem clamp(1rem, 2.5vw, 1.6rem);
+}
+
+.activity > ul,
+.account-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.account-list li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.account-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.85rem 0.25rem;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  text-align: left;
+  color: var(--ink);
+}
+
+.account-row:hover:not(:disabled) {
+  background: var(--tint-soft);
+}
+
+.account-row > .icon {
+  color: var(--ink-soft);
+}
+
+.account-icon {
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--majorelle);
+}
+
+.account-icon.savings {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.account-text {
+  display: grid;
+  min-width: 0;
+}
+
+.account-name {
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.account-balance {
+  display: grid;
+  justify-items: end;
+  font-weight: 700;
+  font-size: var(--step-1);
+  line-height: 1.2;
+}
+
+.small-chip {
+  font-size: 0.72rem;
+  padding: 0.05rem 0.5rem;
+}
+
+.empty-inline {
+  padding: 0.5rem 0 0.25rem;
+}
+
+/* Opening an account */
+
+.open-account {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+  padding: 1.25rem;
+  background: var(--tint-soft);
+}
+
+.open-account h3 {
+  margin: 0;
+  font-family: var(--display);
+  color: var(--heading);
+}
+
+.type-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.type-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.9rem;
+  border: 1px solid var(--field-border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 400;
+  cursor: pointer;
+}
+
+.type-option > span:last-child {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.type-option input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.type-option.chosen {
+  border-color: var(--majorelle);
+  box-shadow: inset 0 0 0 1px var(--majorelle);
+}
+
+.type-option:has(input:focus-visible) {
+  outline: 3px solid var(--majorelle);
+  outline-offset: 2px;
+}
+
+.form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Side cards: pending checks, savings, help, tips, account details */
+
+.side-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.9rem;
+  padding: 1.25rem;
+}
+
+.side-card.details-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.side-card h2 {
+  font-size: var(--step-0);
+  margin-bottom: 0.35rem;
+}
+
+.side-card p {
+  margin-bottom: 0.6rem;
+}
+
+.side-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--majorelle);
+}
+
+.side-icon.savings,
+.pending-card .side-icon {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.pending-card {
+  border-color: var(--warn-rule);
+}
+
+.side-figure {
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.side-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.tip-list {
+  margin: 0.25rem 0 0;
+  padding-left: 1.1rem;
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.tip-list li + li {
+  margin-top: 0.5rem;
+}
+
+.details {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.5rem 0 0;
+}
+
+.details div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-size: var(--step--1);
+}
+
+.details dt {
+  color: var(--ink-soft);
+}
+
+.details dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
+.home-side .summary {
+  grid-template-columns: 1fr;
+}
+
+/* Forms on the transfer and deposit pages */
+
+.send select,
+.deposit-form select {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.65rem 0.75rem;
+}
+
+.segmented.wide {
+  display: flex;
+  margin: 0;
+}
+
+.segmented.wide button {
+  flex: 1;
+}
+
+.segmented.tabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.segmented.tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.segmented.tabs button[aria-selected="true"] {
+  background: var(--night);
+  color: #fff;
+}
+
+.transfer-page .send,
+.deposit-form {
+  max-width: 36rem;
+}
+
+/* Check photos */
+
+.photo-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.photo-picker {
+  display: grid;
+  gap: 0.4rem;
+  cursor: pointer;
+}
+
+.photo-picker img,
+.photo-empty {
+  width: 100%;
+  aspect-ratio: 9 / 4;
+  border-radius: 10px;
+}
+
+.photo-picker img {
+  object-fit: cover;
+  border: 1px solid var(--rule);
+}
+
+.photo-empty {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.35rem;
+  border: 2px dashed var(--field-border);
+  background: var(--tint-soft);
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+
+.photo-picker:hover .photo-empty {
+  border-color: var(--majorelle);
+  color: var(--majorelle);
+}
+
+.photo-picker:has(input:focus-visible) .photo-empty,
+.photo-picker:has(input:focus-visible) img {
+  outline: 3px solid var(--majorelle);
+  outline-offset: 2px;
+}
+
+.check-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.check-row {
+  padding: 0.85rem 0;
+}
+
+.check-row + .check-row {
+  border-top: 1px solid var(--rule);
+}
+
+.check-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.check-icon {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+
+.check-icon.approved {
+  background: var(--in-bg);
+  color: var(--money-in);
+}
+
+.check-icon.rejected {
+  background: var(--out-bg);
+  color: var(--money-out);
+}
+
+.check-row > .link {
+  margin: 0.4rem 0 0 3.3rem;
+}
+
+.check-reason {
+  margin: 0.4rem 0 0 3.3rem;
+  font-size: var(--step--1);
+  color: var(--money-out);
+}
+
+.status-chip {
+  font-size: var(--step--1);
+  font-weight: 600;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  white-space: nowrap;
+}
+
+.status-chip.approved {
+  background: var(--in-bg);
+  color: var(--money-in);
+}
+
+.status-chip.rejected {
+  background: var(--out-bg);
+  color: var(--money-out);
+}
+
+.check-photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.check-photos img {
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+}
+
+/* Help: the questions chat and the messages with the bank */
+
+.help-page {
+  max-width: 52rem;
+}
+
+.chat {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.25rem;
+}
+
+.chat-head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--rule);
+}
+
+.chat-head > div {
+  display: grid;
+}
+
+.chat-log {
+  display: grid;
+  gap: 0.75rem;
+  max-height: 28rem;
+  overflow-y: auto;
+  padding: 0.25rem;
+}
+
+.bubble-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.bubble-row.you {
+  justify-content: flex-end;
+}
+
+.bubble-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--night);
+  color: var(--saffron);
+  font-family: var(--display);
+  font-weight: 700;
+}
+
+.bubble {
+  max-width: min(34rem, 85%);
+  padding: 0.7rem 0.95rem;
+  border-radius: 16px 16px 16px 4px;
+  background: var(--tint-soft);
+  border: 1px solid var(--rule);
+}
+
+.bubble-row.you .bubble {
+  border-radius: 16px 16px 4px 16px;
+  background: var(--majorelle);
+  border-color: var(--majorelle);
+  color: #fff;
+}
+
+.bubble p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.bubble-time {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.bubble-action {
+  margin-top: 0.6rem;
+  padding: 0.35rem 0.8rem;
+  border-color: var(--majorelle);
+  color: var(--majorelle);
+  font-weight: 600;
+  font-size: var(--step--1);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip-button {
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border-color: var(--field-border);
+  background: var(--surface);
+  font-size: var(--step--1);
+}
+
+.chip-button:hover:not(:disabled) {
+  border-color: var(--majorelle);
+  color: var(--majorelle);
+}
+
+.composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.composer input,
+.composer textarea {
+  margin: 0;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  resize: vertical;
+}
+
+textarea:focus-visible {
+  outline-offset: 0;
+  border-color: var(--majorelle);
+}
+
+.composer .primary {
+  display: grid;
+  place-items: center;
+  min-height: 2.9rem;
+  padding: 0.6rem 0.9rem;
+}
+
+.chat-note,
+.chat-empty {
+  margin: 0;
+}
+
+/* Settings */
+
+.settings-heading {
+  margin: 1rem 0 0;
+  font-size: var(--step-1);
+}
+
+.settings-page > .greeting + .settings-heading {
+  margin-top: 0;
+}
+
+/* The bank's admin */
+
+.admin-page {
+  max-width: 70rem;
+}
+
+.review-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.review-card {
+  padding: 1.25rem;
+}
+
+.review-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.review-head p {
+  margin: 0 0 0.25rem;
+}
+
+.review-amount-line {
+  font-size: var(--step-1);
+  font-weight: 700;
+}
+
+.reject-form {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  max-width: 34rem;
+}
+
+.inbox-columns {
+  display: grid;
+  grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.inbox-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.4rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+}
+
+.inbox-item {
+  position: relative;
+  display: grid;
+  width: 100%;
+  gap: 0.15rem;
+  border: none;
+  background: none;
+  text-align: left;
+  padding: 0.7rem 1.5rem 0.7rem 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.inbox-item[aria-current="true"] {
+  background: var(--tint);
+}
+
+.unread-dot {
+  position: absolute;
+  top: 1rem;
+  right: 0.75rem;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--saffron);
+}
+
+@media (max-width: 860px) {
+  /* On the dashboard: total card, quick actions, then the accounts. */
+  .home-main > .accounts {
+    order: 2;
+  }
+
+  .page-columns,
+  .inbox-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .demo-tag {
+    display: none;
+  }
+
+  .login-art .demo-tag {
+    display: block;
+  }
+
+  .brand-mark {
+    width: 1.9rem;
+    height: 1.9rem;
+  }
+
+  .brand-name {
+    font-size: 0.95rem;
+  }
+
+  .nav-item {
+    font-size: 0.7rem;
+  }
+
+  .type-choice,
+  .photo-pair {
+    grid-template-columns: 1fr;
+  }
+
+  .account-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .account-row > .icon {
+    display: none;
+  }
+
+  .account-balance {
+    font-size: var(--step-0);
+  }
+
+  .chat,
+  .accounts,
+  .side-card {
+    padding: 1rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .brand-name {
+    display: none;
   }
 }

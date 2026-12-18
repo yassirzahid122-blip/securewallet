@@ -17,7 +17,7 @@ type Panel = "name" | "two-factor" | "password" | null;
 
 const MIN_PASSWORD = 12;
 
-export function SecurityPage({ api, user, onChanged, onPasswordChanged }: Props) {
+export function SettingsPage({ api, user, onChanged, onPasswordChanged }: Props) {
   const [open, setOpen] = useState<Panel>(null);
   const [setup, setSetup] = useState<TwoFactorSetup | null>(null);
   const [startError, setStartError] = useState("");
@@ -55,32 +55,27 @@ export function SecurityPage({ api, user, onChanged, onPasswordChanged }: Props)
   }
 
   return (
-    <div className="security">
+    <div className="page settings-page">
       <header className="greeting">
-        <h1>Security</h1>
-        <p>How you log in, and what protects your account.</p>
+        <h1>Settings</h1>
+        <p>Your profile and how you log in.</p>
       </header>
 
-      <section className={on ? "status-card good" : "status-card"} aria-labelledby="status-heading">
-        <span className="status-icon">
-          <Icon name="shield" size={30} />
-        </span>
-        <div>
-          <h2 id="status-heading">{on ? "Your account is well protected" : "Add a second step to your login"}</h2>
-          <p>
-            {on
-              ? "Logging in needs your password and a code from your phone."
-              : "Right now your password alone gets into your account."}
-          </p>
-          <div className="meter" aria-hidden="true">
-            <span className="on" />
-            <span className={on ? "on" : ""} />
+      <h2 className="settings-heading" id="profile-heading">
+        Profile
+      </h2>
+      <section className="settings" aria-labelledby="profile-heading">
+        <div className="setting">
+          <div className="setting-row">
+            <span className="setting-icon">
+              <Icon name="mail" />
+            </span>
+            <span className="setting-text">
+              <span className="setting-title">Email</span>
+              <span className="setting-detail">{user.email}</span>
+            </span>
           </div>
-          <p className="meter-label">{on ? 2 : 1} of 2 protections on</p>
         </div>
-      </section>
-
-      <section className="settings" aria-label="Login settings">
         <SettingRow
           icon="user"
           title="Name"
@@ -105,6 +100,12 @@ export function SecurityPage({ api, user, onChanged, onPasswordChanged }: Props)
           />
         </SettingRow>
 
+      </section>
+
+      <h2 className="settings-heading" id="login-heading">
+        Logging in
+      </h2>
+      <section className="settings" aria-labelledby="login-heading">
         <SettingRow
           icon="shield"
           title="Two-factor login"
@@ -152,30 +153,6 @@ export function SecurityPage({ api, user, onChanged, onPasswordChanged }: Props)
 
       <RecentActivity api={api} />
 
-      <section className="always-on" aria-labelledby="always-heading">
-        <h2 id="always-heading">Always on for every account</h2>
-        <ul>
-          <li>
-            <Icon name="lock" />
-            <span>
-              <b>Lockout after 5 wrong tries.</b> Wrong passwords or codes lock the account for 15 minutes.
-            </span>
-          </li>
-          <li>
-            <Icon name="refresh" />
-            <span>
-              <b>Stolen sessions end.</b> If an old login token is used twice, every session is logged out.
-            </span>
-          </li>
-          <li>
-            <Icon name="ledger" />
-            <span>
-              <b>Everything is recorded.</b> Logins, payments and security changes go into an audit log that can't be
-              edited.
-            </span>
-          </li>
-        </ul>
-      </section>
     </div>
   );
 }
@@ -256,7 +233,7 @@ function TurnOn({ api, setup, onChanged }: { api: Api; setup: TwoFactorSetup; on
           <img
             className="qr"
             src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qr_code_svg)}`}
-            alt="QR code to add SecureWallet to your authenticator app"
+            alt="QR code to add Atlas Savings & Trust to your authenticator app"
             width={180}
             height={180}
           />

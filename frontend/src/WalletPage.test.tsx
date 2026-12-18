@@ -2,11 +2,15 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import type { Api, HistoryItem, User } from "./api";
+import type { Api, HistoryItem, Wallet } from "./api";
 import { UiProvider } from "./ui";
 import { WalletPage } from "./WalletPage";
 
-const user: User = { id: 1, full_name: "Ali Alaoui", email: "ali@example.com", two_factor_enabled: false, is_admin: false };
+const base = { currency: "MAD", status: "active", created_at: "2026-01-01T00:00:00Z" };
+const accounts: Wallet[] = [
+  { ...base, id: 860, account_type: "checking", nickname: "Everyday", balance: 47_450 },
+  { ...base, id: 870, account_type: "savings", nickname: "Trip to Japan", balance: 20_000 },
+];
 const now = Date.now();
 const history: HistoryItem[] = [
   {
@@ -31,24 +35,27 @@ const history: HistoryItem[] = [
   },
 ];
 
+const go = vi.fn();
+
 function renderPage() {
   const api = {
-    wallets: vi.fn().mockResolvedValue([{ id: 860, currency: "MAD", status: "active", balance: 47_450 }]),
+    wallets: vi.fn().mockResolvedValue(accounts),
     history: vi.fn().mockResolvedValue(history),
   } as unknown as Api;
   render(
     <UiProvider>
-      <WalletPage api={api} user={user} onOpenSecurity={vi.fn()} />
+      <WalletPage api={api} walletId={860} go={go} />
     </UiProvider>,
   );
 }
 
 beforeEach(() => localStorage.clear());
 
-it("greets by first name and shows the balance with a chart", async () => {
+it("shows the account's name, balance and chart", async () => {
   renderPage();
 
-  expect(await screen.findByRole("heading", { level: 1, name: /, Ali$/ })).toBeInTheDocument();
+  expect(await screen.findByRole("heading", { level: 1, name: "Everyday" })).toBeInTheDocument();
+  expect(screen.getByText("Checking account, no. 0860")).toBeInTheDocument();
   expect(screen.getAllByLabelText("474.50 MAD")[0]).toBeInTheDocument();
   expect(screen.getByRole("img", { name: /Balance over the last 30 days/ })).toBeInTheDocument();
 });
@@ -72,8 +79,8 @@ it("opens a movement's details and closes them with Escape", async () => {
 
   const dialog = screen.getByRole("dialog", { name: "To Sara B." });
   expect(within(dialog).getByText("Dinner at Café Clock")).toBeInTheDocument();
-  expect(within(dialog).getByText("SW-00000041")).toBeInTheDocument();
-  expect(within(dialog).getByText("Sara B., wallet 861")).toBeInTheDocument();
+  expect(within(dialog).getByText("AT-00000041")).toBeInTheDocument();
+  expect(within(dialog).getByText("Sara B., account 0861")).toBeInTheDocument();
   await userEvent.keyboard("{Escape}");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 });
@@ -90,4 +97,24 @@ it("filters the activity by search and direction", async () => {
   expect(screen.getByText("Nothing matches these filters.")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Clear the filters" }));
   expect(screen.getByRole("button", { name: /To Sara B\./ })).toBeInTheDocument();
+});
+
+it("names your own accounts in the activity, and starts a transfer from this account", async () => {
+  const own: HistoryItem = {
+    entry_id: 3,
+    transfer_id: 42,
+    kind: "transfer_out",
+    amount: -10_000,
+    counterparty_wallet_id: 870,
+    counterparty_name: "Ali A.",
+    note: "Monthly saving",
+    created_at: new Date(now - 60_000).toISOString(),
+  };
+  history.unshift(own);
+  renderPage();
+
+  expect(await screen.findByRole("button", { name: /To Trip to Japan/ })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Transfer" }));
+  expect(go).toHaveBeenCalledWith({ page: "transfer", from: 860 });
+  history.shift();
 });

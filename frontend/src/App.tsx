@@ -1,15 +1,32 @@
 import { useEffect, useMemo, useState } from "react";
 
+import { BANK_NAME } from "./accounts";
 import { AdminPage } from "./AdminPage";
 import { Api, type User } from "./api";
+import { DashboardPage } from "./DashboardPage";
+import { DepositPage } from "./DepositPage";
+import { HelpPage } from "./HelpPage";
 import { Icon, type IconName } from "./Icon";
 import { LoginPage } from "./LoginPage";
 import { initials } from "./names";
-import { SecurityPage } from "./SecurityPage";
+import { SettingsPage } from "./SettingsPage";
+import { TransferPage } from "./TransferPage";
 import { UiProvider, useTheme } from "./ui";
 import { WalletPage } from "./WalletPage";
 
-type View = "wallet" | "security" | "admin";
+/** Where the person is. Some pages open already set up, like a transfer from one account. */
+export type View =
+  | { page: "dashboard" }
+  | { page: "account"; id: number }
+  | { page: "transfer"; from?: number }
+  | { page: "deposit"; to?: number }
+  | { page: "help"; tab?: "help" | "messages"; draft?: string }
+  | { page: "settings" }
+  | { page: "admin" };
+
+export type Go = (view: View) => void;
+
+type Page = View["page"];
 
 export function App({ api }: { api?: Api }) {
   return (
@@ -22,7 +39,7 @@ export function App({ api }: { api?: Api }) {
 function Screens({ api: given }: { api?: Api }) {
   const [theme, toggleTheme] = useTheme();
   const [user, setUser] = useState<User | null>(null);
-  const [view, setView] = useState<View>("wallet");
+  const [view, setView] = useState<View>({ page: "dashboard" });
   const [notice, setNotice] = useState("");
 
   const api = useMemo(
@@ -36,8 +53,13 @@ function Screens({ api: given }: { api?: Api }) {
   );
 
   useEffect(() => {
-    if (!user) setView("wallet");
+    if (!user) setView({ page: "dashboard" });
   }, [user]);
+
+  // A new page starts at the top, as a new screen does in a banking app.
+  useEffect(() => {
+    window.scrollTo?.({ top: 0 });
+  }, [view]);
 
   if (!user) {
     return (
@@ -57,27 +79,38 @@ function Screens({ api: given }: { api?: Api }) {
     setUser(null);
   }
 
-  const pages: { view: View; label: string; icon: IconName }[] = [
-    { view: "wallet", label: "Home", icon: "home" },
-    { view: "security", label: "Security", icon: "shield" },
-    ...(user.is_admin ? [{ view: "admin" as const, label: "Fraud alerts", icon: "flag" as const }] : []),
+  const pages: { page: Page; label: string; icon: IconName }[] = [
+    { page: "dashboard", label: "Dashboard", icon: "home" },
+    { page: "transfer", label: "Transfer", icon: "transfer" },
+    { page: "deposit", label: "Deposit", icon: "checkDeposit" },
+    { page: "help", label: "Help", icon: "help" },
+    { page: "settings", label: "Settings", icon: "settings" },
+    ...(user.is_admin ? [{ page: "admin" as const, label: "Bank admin", icon: "flag" as const }] : []),
   ];
+  // An account's page belongs to the dashboard in the menu.
+  const current: Page = view.page === "account" ? "dashboard" : view.page;
+  const go: Go = setView;
 
   return (
     <div className="shell">
       <aside className="sidebar">
-        <span className="brand">SecureWallet</span>
+        <span className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            A
+          </span>
+          <span className="brand-name">{BANK_NAME}</span>
+        </span>
         <nav aria-label="Pages" className="nav">
-          {pages.map((page) => (
+          {pages.map((item) => (
             <button
-              key={page.view}
+              key={item.page}
               type="button"
               className="nav-item"
-              aria-current={view === page.view ? "page" : undefined}
-              onClick={() => setView(page.view)}
+              aria-current={current === item.page ? "page" : undefined}
+              onClick={() => go({ page: item.page } as View)}
             >
-              <Icon name={page.icon} />
-              {page.label}
+              <Icon name={item.icon} />
+              {item.label}
             </button>
           ))}
         </nav>
@@ -104,11 +137,25 @@ function Screens({ api: given }: { api?: Api }) {
             Log out
           </button>
         </div>
+        <p className="demo-tag">Demo bank, no real money</p>
       </aside>
       <main>
-        {view === "wallet" && <WalletPage api={api} user={user} onOpenSecurity={() => setView("security")} />}
-        {view === "security" && (
-          <SecurityPage
+        {view.page === "dashboard" && <DashboardPage api={api} user={user} go={go} />}
+        {view.page === "account" && <WalletPage key={view.id} api={api} walletId={view.id} go={go} />}
+        {view.page === "transfer" && <TransferPage key={view.from ?? 0} api={api} user={user} from={view.from} />}
+        {view.page === "deposit" && <DepositPage key={view.to ?? 0} api={api} to={view.to} />}
+        {view.page === "help" && (
+          <HelpPage
+            key={`${view.tab ?? ""}${view.draft ?? ""}`}
+            api={api}
+            user={user}
+            tab={view.tab}
+            draft={view.draft}
+            go={go}
+          />
+        )}
+        {view.page === "settings" && (
+          <SettingsPage
             api={api}
             user={user}
             onChanged={setUser}
@@ -118,7 +165,7 @@ function Screens({ api: given }: { api?: Api }) {
             }}
           />
         )}
-        {view === "admin" && <AdminPage api={api} />}
+        {view.page === "admin" && <AdminPage api={api} />}
       </main>
     </div>
   );

@@ -4,6 +4,7 @@ import { expect, it, vi } from "vitest";
 
 import { AdminPage } from "./AdminPage";
 import { type Alert, type Api, ApiError } from "./api";
+import { UiProvider } from "./ui";
 
 const alert: Alert = {
   id: 7,
@@ -40,4 +41,41 @@ it("tells an admin with a password-only login to use 2FA", async () => {
   render(<AdminPage api={api} />);
 
   expect(await screen.findByRole("alert")).toHaveTextContent("Admin pages need a two-factor login");
+});
+
+it("approves a check after showing both photos", async () => {
+  URL.createObjectURL = vi.fn(() => "blob:photo");
+  URL.revokeObjectURL = vi.fn();
+  const check = {
+    id: 3,
+    wallet_id: 2,
+    amount: 125_000,
+    status: "pending",
+    rejection_reason: null,
+    created_at: "2026-12-18T10:00:00Z",
+    reviewed_at: null,
+    user_id: 1,
+    user_email: "ali@example.com",
+  };
+  const approveCheck = vi.fn().mockResolvedValue({ ...check, status: "approved" });
+  const adminChecks = vi.fn().mockResolvedValueOnce([check]).mockResolvedValue([]);
+  const api = {
+    alerts: vi.fn().mockResolvedValue([]),
+    adminChecks,
+    adminCheckPhoto: vi.fn().mockResolvedValue(new Blob(["x"], { type: "image/jpeg" })),
+    approveCheck,
+  } as unknown as Api;
+  render(
+    <UiProvider>
+      <AdminPage api={api} />
+    </UiProvider>,
+  );
+
+  await userEvent.click(screen.getByRole("tab", { name: "Check deposits" }));
+  expect(await screen.findByRole("img", { name: "Front of the check" })).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "Back of the check" })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Approve and credit" }));
+
+  expect(approveCheck).toHaveBeenCalledWith(3);
+  expect(await screen.findByText("No checks waiting.")).toBeInTheDocument();
 });

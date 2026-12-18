@@ -50,32 +50,34 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
   return (
     <main className="login">
       <aside className="login-art">
-        <span className="brand-large">SecureWallet</span>
+        <span className="brand-large">Atlas Savings &amp; Trust</span>
         <div className="login-pitch">
           {/* A picture of a card, not real data: hidden from screen readers. */}
           <div className="demo-card" aria-hidden="true">
             <span className="demo-card-top">
-              <span>Current account</span>
+              <span>Checking</span>
               <span>MAD</span>
             </span>
             <span className="demo-card-chip" />
-            <span className="demo-card-number">Wallet •••• ••••</span>
+            <span className="demo-card-number">Account •••• 0002</span>
           </div>
-          <p className="login-tagline">Your dirhams, kept by a ledger that never forgets.</p>
+          <p className="login-tagline">Everyday banking in dirhams, counted to the centime.</p>
           <ul className="login-features">
             <li>
-              <Icon name="ledger" />
-              Every balance is added up from the ledger, never stored
+              <Icon name="savings" />
+              Checking and savings accounts, up to five, all on one dashboard
             </li>
             <li>
-              <Icon name="shield" />
-              Two-factor login with an authenticator app
+              <Icon name="checkDeposit" />
+              Deposit a check with your phone's camera
             </li>
             <li>
-              <Icon name="check" />A payment retried after a timeout is never charged twice
+              <Icon name="transfer" />
+              Free transfers that arrive at once, never charged twice
             </li>
           </ul>
         </div>
+        <p className="demo-tag">A demo bank for a portfolio project. No real money, no real accounts.</p>
       </aside>
 
       <div className="login-panel">
@@ -83,7 +85,7 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
           {mfaToken === null ? (
             <>
               <h1>Welcome back</h1>
-              <p className="muted">Log in to see your balance and send money.</p>
+              <p className="muted">Log in to your accounts.</p>
               {notice && <p className="notice">{notice}</p>}
               <form onSubmit={submitPassword} className="stack-form">
                 <label>
@@ -130,7 +132,7 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
               <h1>Two-step check</h1>
               <p className="muted">
                 Your account has two-factor login. Enter the 6-digit code your authenticator app shows for
-                SecureWallet.
+                Atlas Savings &amp; Trust.
               </p>
               <form onSubmit={submitCode} className="stack-form">
                 <label>

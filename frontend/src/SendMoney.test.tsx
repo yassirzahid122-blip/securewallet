@@ -5,7 +5,9 @@ import { expect, it, vi } from "vitest";
 import { type Api, ApiError, type Wallet } from "./api";
 import { SendMoney } from "./SendMoney";
 
-const wallet: Wallet = { id: 860, currency: "MAD", status: "active", balance: 1_000_000 };
+const base = { currency: "MAD", status: "active", created_at: "2026-01-01T00:00:00Z" };
+const wallet: Wallet = { ...base, id: 860, account_type: "checking", nickname: "Everyday", balance: 1_000_000 };
+const savings: Wallet = { ...base, id: 870, account_type: "savings", nickname: "Trip to Japan", balance: 20_000 };
 const sara = { wallet_id: 861, currency: "MAD", name: "Sara B." };
 
 function setup(transfer: ReturnType<typeof vi.fn>, options: { twoFactorOn?: boolean; recipient?: unknown } = {}) {
@@ -16,7 +18,7 @@ function setup(transfer: ReturnType<typeof vi.fn>, options: { twoFactorOn?: bool
   render(
     <SendMoney
       api={api}
-      wallet={wallet}
+      accounts={[wallet, savings]}
       twoFactorOn={options.twoFactorOn ?? true}
       onSent={onSent}
       payees={[{ walletId: 861, name: "Sara B." }]}
@@ -27,7 +29,7 @@ function setup(transfer: ReturnType<typeof vi.fn>, options: { twoFactorOn?: bool
 }
 
 async function fill(to: string, amount: string, note = "") {
-  await userEvent.type(screen.getByLabelText("To wallet"), to);
+  await userEvent.type(screen.getByLabelText("To account number"), to);
   await userEvent.type(screen.getByLabelText("Amount in MAD"), amount);
   if (note) await userEvent.type(screen.getByLabelText(/Note/), note);
 }
@@ -35,7 +37,7 @@ async function fill(to: string, amount: string, note = "") {
 const next = () => userEvent.click(screen.getByRole("button", { name: "Continue" }));
 const confirm = () => userEvent.click(screen.getByRole("button", { name: /^Send [\d,.]+ MAD$/ }));
 
-it("checks who the wallet belongs to, then sends the amount in centimes with the note", async () => {
+it("checks who the account belongs to, then sends the amount in centimes with the note", async () => {
   const transfer = vi.fn().mockResolvedValue({ id: 1 });
   const { onSent, recipient } = setup(transfer);
 
@@ -55,7 +57,7 @@ it("checks who the wallet belongs to, then sends the amount in centimes with the
   expect(onSent).toHaveBeenCalled();
 });
 
-it("warns when the wallet's owner has no name to check", async () => {
+it("warns when the account's owner has no name to check", async () => {
   setup(vi.fn(), { recipient: { ...sara, name: null } });
 
   await fill("861", "40");
@@ -64,24 +66,24 @@ it("warns when the wallet's owner has no name to check", async () => {
   expect(screen.getByText(/hasn't added a name/)).toBeInTheDocument();
 });
 
-it("stops at the first step when no wallet has the number", async () => {
+it("stops at the first step when no account has the number", async () => {
   const transfer = vi.fn();
   const { recipient } = setup(transfer);
-  recipient.mockRejectedValue(new ApiError(404, "recipient_not_found", "No wallet has this number"));
+  recipient.mockRejectedValue(new ApiError(404, "recipient_not_found", "No account has this number"));
 
   await fill("999", "40");
   await next();
 
-  expect(screen.getByRole("alert")).toHaveTextContent("There's no wallet with that number.");
+  expect(screen.getByRole("alert")).toHaveTextContent("There's no account with that number.");
   expect(transfer).not.toHaveBeenCalled();
 });
 
-it("fills the wallet number from a recent payee", async () => {
+it("fills the account number from a recent payee", async () => {
   setup(vi.fn());
 
   await userEvent.click(screen.getByRole("button", { name: "Sara B." }));
 
-  expect(screen.getByLabelText("To wallet")).toHaveValue("861");
+  expect(screen.getByLabelText("To account number")).toHaveValue("861");
 });
 
 it("reuses the same key when Send is pressed again after a network error", async () => {
@@ -105,7 +107,7 @@ it("uses a new key for the next payment", async () => {
   await fill("861", "40");
   await next();
   await confirm();
-  await userEvent.click(screen.getByRole("button", { name: "Send another payment" }));
+  await userEvent.click(screen.getByRole("button", { name: "Make another transfer" }));
   await fill("861", "40");
   await next();
   await confirm();
@@ -132,7 +134,7 @@ it("blocks a large payment for users without 2FA and says how to turn it on", as
   await fill("861", "6000");
   await next();
 
-  expect(screen.getByText(/needs two-factor login/)).toBeInTheDocument();
+  expect(screen.getByText(/need two-factor login/)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Send 6,000.00 MAD" })).toBeDisabled();
 });
 
@@ -151,4 +153,42 @@ it("refuses a malformed amount, or more than the balance, without calling the AP
 
   expect(recipient).not.toHaveBeenCalled();
   expect(transfer).not.toHaveBeenCalled();
+});
+
+it("moves money to one of your own accounts without a name check", async () => {
+  const transfer = vi.fn().mockResolvedValue({ id: 1 });
+  const { recipient } = setup(transfer);
+
+  await userEvent.click(screen.getByRole("button", { name: "My accounts" }));
+  expect(screen.getByLabelText("To")).toHaveDisplayValue(/Trip to Japan/);
+  await userEvent.type(screen.getByLabelText("Amount in MAD"), "250");
+  await next();
+
+  expect(recipient).not.toHaveBeenCalled();
+  expect(screen.getByText("You're moving")).toBeInTheDocument();
+  await userEvent.click(screen.getByRole("button", { name: "Move 250.00 MAD" }));
+
+  expect(transfer).toHaveBeenCalledWith(860, 870, 25_000, expect.any(String), undefined, "");
+  expect(screen.getByRole("heading", { name: "Money moved" })).toBeInTheDocument();
+});
+
+it("sends from the account the person picks", async () => {
+  const transfer = vi.fn();
+  setup(transfer);
+
+  await userEvent.selectOptions(screen.getByLabelText("From"), "870");
+  await fill("861", "300");
+  await next();
+
+  // The savings account holds 200.00 MAD.
+  expect(screen.getByRole("alert")).toHaveTextContent("Not enough money in Trip to Japan");
+});
+
+it("points to My accounts when someone types their own account number", async () => {
+  setup(vi.fn());
+
+  await fill("870", "10");
+  await next();
+
+  expect(screen.getByRole("alert")).toHaveTextContent("one of your own accounts");
 });

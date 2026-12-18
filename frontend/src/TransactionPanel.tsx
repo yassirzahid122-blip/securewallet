@@ -1,16 +1,17 @@
 import { type KeyboardEvent, useEffect, useRef } from "react";
 
+import { accountNumber, BANK_NAME } from "./accounts";
 import { Amount } from "./Amount";
 import { Icon } from "./Icon";
 import { counterpartyLabel, type LedgerRow, reference } from "./ledger";
 
-type Props = { row: LedgerRow; walletId: number; onClose: () => void };
+type Props = { row: LedgerRow; walletId: number; own?: ReadonlyMap<number, string>; onClose: () => void };
 
 /**
  * One movement in full, in a side panel, with a receipt that prints on its own.
  * A dialog: focus moves into it, Tab stays inside, and Escape or the backdrop closes it.
  */
-export function TransactionPanel({ row, walletId, onClose }: Props) {
+export function TransactionPanel({ row, walletId, own, onClose }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<Element | null>(null);
 
@@ -43,8 +44,9 @@ export function TransactionPanel({ row, walletId, onClose }: Props) {
   const when = new Date(row.created_at);
   const incoming = row.amount > 0;
   const kind = row.kind === "deposit" ? "Deposit" : incoming ? "Money received" : "Money sent";
-  const from = row.kind === "deposit" ? "Bank (simulated deposit)" : incoming ? who(row) : `Your wallet ${walletId}`;
-  const to = incoming ? `Your wallet ${walletId}` : who(row);
+  const mine = `Your account ${accountNumber(walletId)}`;
+  const from = row.kind === "deposit" ? BANK_NAME : incoming ? who(row, own) : mine;
+  const to = incoming ? mine : who(row, own);
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -64,11 +66,11 @@ export function TransactionPanel({ row, walletId, onClose }: Props) {
         </div>
 
         <div className="receipt">
-          <p className="receipt-brand">SecureWallet</p>
+          <p className="receipt-brand">{BANK_NAME}</p>
           <span className={`receipt-icon ${row.kind === "deposit" ? "deposit" : incoming ? "in" : "out"}`}>
             <Icon name={row.kind === "deposit" ? "deposit" : incoming ? "in" : "out"} size={26} />
           </span>
-          <h2 id="drawer-title">{counterpartyLabel(row)}</h2>
+          <h2 id="drawer-title">{counterpartyLabel(row, own)}</h2>
           <p className={incoming ? "receipt-amount in" : "receipt-amount out"}>
             <Amount centimes={row.amount} signed />
           </p>
@@ -132,7 +134,9 @@ export function TransactionPanel({ row, walletId, onClose }: Props) {
   );
 }
 
-function who(row: LedgerRow): string {
-  const wallet = `wallet ${row.counterparty_wallet_id}`;
-  return row.counterparty_name ? `${row.counterparty_name}, ${wallet}` : `Wallet ${row.counterparty_wallet_id}`;
+function who(row: LedgerRow, own?: ReadonlyMap<number, string>): string {
+  const id = row.counterparty_wallet_id ?? 0;
+  const ownName = own?.get(id);
+  if (ownName) return `${ownName}, your account ${accountNumber(id)}`;
+  return row.counterparty_name ? `${row.counterparty_name}, account ${accountNumber(id)}` : `Account ${accountNumber(id)}`;
 }

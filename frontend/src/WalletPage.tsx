@@ -1,26 +1,26 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
+import { accountName, accountNumber, typeLabel } from "./accounts";
 import { Amount } from "./Amount";
-import { type Api, ApiError, HISTORY_LIMIT, type HistoryItem, type User, type Wallet } from "./api";
+import { type Api, ApiError, HISTORY_LIMIT, type HistoryItem, type Wallet } from "./api";
+import type { Go } from "./App";
 import { BalanceChart } from "./BalanceChart";
+import { MovementButton, QuickAction } from "./DashboardPage";
 import { Icon, type IconName } from "./Icon";
 import {
   balanceSeries,
-  counterpartyLabel,
   type Direction,
   filterRows,
   groupByDay,
   type LedgerRow,
   monthTotals,
-  recentPayees,
   toCsv,
   withRunningBalance,
 } from "./ledger";
-import { SendMoney } from "./SendMoney";
 import { TransactionPanel } from "./TransactionPanel";
 import { usePrivacy, useToast } from "./ui";
 
-type Props = { api: Api; user: User; onOpenSecurity: () => void };
+type Props = { api: Api; walletId: number; go: Go };
 
 const CHART_DAYS = 30;
 const PERIODS = [
@@ -29,13 +29,14 @@ const PERIODS = [
   { days: 90, label: "Last 3 months" },
 ] as const;
 
-export function WalletPage({ api, user, onOpenSecurity }: Props) {
+/** One account: its balance, what came in and went out, and a statement to download. */
+export function WalletPage({ api, walletId, go }: Props) {
   const privacy = usePrivacy();
   const toast = useToast();
+  const [accounts, setAccounts] = useState<Wallet[]>([]);
   const [wallet, setWallet] = useState<Wallet | null | undefined>(undefined);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [error, setError] = useState("");
-  const [refreshing, setRefreshing] = useState(false);
   const [open, setOpen] = useState<LedgerRow | null>(null);
   const [query, setQuery] = useState("");
   const [direction, setDirection] = useState<Direction>("all");
@@ -43,19 +44,21 @@ export function WalletPage({ api, user, onOpenSecurity }: Props) {
 
   const load = useCallback(async () => {
     try {
-      const [first] = await api.wallets();
-      setWallet(first ?? null);
-      setHistory(first ? await api.history(first.id) : []);
+      const [all, items] = await Promise.all([api.wallets(), api.history(walletId)]);
+      setAccounts(all);
+      setWallet(all.find((account) => account.id === walletId) ?? null);
+      setHistory(items);
       setError("");
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Can't reach the server.");
     }
-  }, [api]);
+  }, [api, walletId]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
+  const own = useMemo(() => new Map(accounts.map((account) => [account.id, accountName(account)])), [accounts]);
   const rows = useMemo(() => withRunningBalance(history, wallet?.balance ?? 0), [history, wallet]);
   const shown = useMemo(() => filterRows(rows, { query, direction, days }), [rows, query, direction, days]);
 
@@ -66,15 +69,14 @@ export function WalletPage({ api, user, onOpenSecurity }: Props) {
       </p>
     );
   }
-  if (wallet === undefined) return <HomeSkeleton />;
-
+  if (wallet === undefined) return <AccountSkeleton />;
   if (wallet === null) {
     return (
       <section className="empty">
-        <h1>You don't have a wallet yet</h1>
-        <p>Open a dirham wallet to receive money and send it to other wallets.</p>
-        <button type="button" className="primary" onClick={() => void api.createWallet().then(load)}>
-          Open a MAD wallet
+        <h1>Account not found</h1>
+        <p>It may have been closed, or it isn't one of yours.</p>
+        <button type="button" className="primary" onClick={() => go({ page: "dashboard" })}>
+          Back to the dashboard
         </button>
       </section>
     );
@@ -83,25 +85,12 @@ export function WalletPage({ api, user, onOpenSecurity }: Props) {
   const month = monthTotals(history);
   const monthName = new Date().toLocaleDateString("en-GB", { month: "long" });
   const frozen = wallet.status !== "active";
-  const walletId = wallet.id;
-  const firstName = user.full_name?.split(/\s+/)[0];
+  const name = accountName(wallet);
   const filtering = query.trim() !== "" || direction !== "all" || days !== null;
 
   async function copyNumber() {
-    await navigator.clipboard?.writeText(String(walletId)).catch(() => undefined);
-    toast(`Wallet number ${walletId} copied.`);
-  }
-
-  async function refresh() {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
-  }
-
-  function startSend() {
-    const field = document.getElementById("send-to");
-    field?.scrollIntoView({ block: "center" });
-    field?.focus();
+    await navigator.clipboard?.writeText(accountNumber(walletId)).catch(() => undefined);
+    toast(`Account number ${accountNumber(walletId)} copied.`);
   }
 
   function downloadStatement() {
@@ -109,29 +98,30 @@ export function WalletPage({ api, user, onOpenSecurity }: Props) {
     const blob = new Blob([toCsv(shown)], { type: "text/csv;charset=utf-8" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(blob);
-    link.download = `securewallet-${walletId}-${new Date().toLocaleDateString("en-CA")}.csv`;
+    link.download = `atlas-${accountNumber(walletId)}-${new Date().toLocaleDateString("en-CA")}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
     toast(`Statement downloaded, ${shown.length} movements.`);
   }
 
   return (
-    <div className="home">
+    <div className="home account-page">
       <header className="greeting">
-        <h1>
-          {greeting()}
-          {firstName ? `, ${firstName}` : ""}
-        </h1>
+        <button type="button" className="back-link" onClick={() => go({ page: "dashboard" })}>
+          <Icon name="back" size={18} />
+          Dashboard
+        </button>
+        <h1>{name}</h1>
         <p>
-          {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+          {typeLabel(wallet)} account, no. {accountNumber(wallet.id)}
         </p>
       </header>
 
       <div className="home-main">
-        <section className="account-card" aria-labelledby="account-heading">
+        <section className={`account-card ${wallet.account_type}`} aria-labelledby="account-heading">
           <div className="card-top">
-            <h2 id="account-heading">Current account</h2>
-            <span className={frozen ? "chip frozen" : "chip"}>{frozen ? "Frozen by an admin" : "Active"}</span>
+            <h2 id="account-heading">{typeLabel(wallet)}</h2>
+            <span className={frozen ? "chip frozen" : "chip"}>{frozen ? "Frozen by the bank" : "Active"}</span>
           </div>
           <div className="card-balance">
             <div>
@@ -152,35 +142,28 @@ export function WalletPage({ api, user, onOpenSecurity }: Props) {
           <BalanceChart points={balanceSeries(history, wallet.balance, CHART_DAYS)} />
           <div className="card-bottom">
             <span>
-              Wallet number <b>{wallet.id}</b>
+              Account no. <b>{accountNumber(wallet.id)}</b>
             </span>
-            <span className="card-brand">SecureWallet</span>
+            <span className="card-brand">Atlas</span>
           </div>
         </section>
 
         <div className="quick-actions" role="group" aria-label="Quick actions">
-          <QuickAction icon="out" label="Send" onClick={startSend} disabled={frozen} />
-          <QuickAction icon="copy" label="Copy number" onClick={() => void copyNumber()} />
+          <QuickAction
+            icon="transfer"
+            label="Transfer"
+            onClick={() => go({ page: "transfer", from: wallet.id })}
+            disabled={frozen}
+          />
+          <QuickAction icon="checkDeposit" label="Deposit" onClick={() => go({ page: "deposit", to: wallet.id })} />
           <QuickAction icon="download" label="Statement" onClick={downloadStatement} disabled={shown.length === 0} />
-          <QuickAction icon="refresh" label={refreshing ? "Updating…" : "Refresh"} onClick={() => void refresh()} />
+          <QuickAction icon="copy" label="Copy number" onClick={() => void copyNumber()} />
         </div>
-
-        <section className="summary" aria-label={`${monthName} so far`}>
-          <SummaryTile label={`Money in, ${monthName}`} tone="in" icon="in">
-            <Amount centimes={month.moneyIn} />
-          </SummaryTile>
-          <SummaryTile label={`Money out, ${monthName}`} tone="out" icon="out">
-            <Amount centimes={month.moneyOut} />
-          </SummaryTile>
-          <SummaryTile label="Movements this month" tone="neutral" icon="refresh">
-            {month.count}
-          </SummaryTile>
-        </section>
 
         <section className="activity" aria-labelledby="activity-heading">
           <div className="section-head">
             <h2 id="activity-heading">Activity</h2>
-            <span className="muted small">Each balance is worked out from your ledger, never stored</span>
+            <span className="muted small">Each balance is worked out from the ledger, never stored</span>
           </div>
 
           <div className="filters" role="search">
@@ -215,7 +198,7 @@ export function WalletPage({ api, user, onOpenSecurity }: Props) {
           </div>
 
           {rows.length === 0 ? (
-            <p className="muted">No movements yet. Money you receive or send will appear here.</p>
+            <p className="muted">No movements yet. Money you receive, deposit or send will appear here.</p>
           ) : shown.length === 0 ? (
             <div className="no-results">
               <p>Nothing matches these filters.</p>
@@ -243,7 +226,9 @@ export function WalletPage({ api, user, onOpenSecurity }: Props) {
                   <h3>{group.label}</h3>
                   <ul>
                     {group.rows.map((row) => (
-                      <ActivityRow key={row.entry_id} row={row} onOpen={() => setOpen(row)} />
+                      <li key={row.entry_id}>
+                        <MovementButton row={row} own={own} account="" onOpen={() => setOpen(row)} />
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -257,67 +242,72 @@ export function WalletPage({ api, user, onOpenSecurity }: Props) {
       </div>
 
       <aside className="home-side">
-        <SendMoney
-          api={api}
-          wallet={wallet}
-          twoFactorOn={user.two_factor_enabled}
-          onSent={load}
-          payees={recentPayees(history)}
-        />
-        <section className={user.two_factor_enabled ? "security-card on" : "security-card"}>
-          <Icon name="shield" size={28} />
+        <section className="summary" aria-label={`${monthName} so far`}>
+          <SummaryTile label={`Money in, ${monthName}`} tone="in" icon="in">
+            <Amount centimes={month.moneyIn} />
+          </SummaryTile>
+          <SummaryTile label={`Money out, ${monthName}`} tone="out" icon="out">
+            <Amount centimes={month.moneyOut} />
+          </SummaryTile>
+          <SummaryTile label="Movements this month" tone="neutral" icon="refresh">
+            {month.count}
+          </SummaryTile>
+        </section>
+        <section className="side-card details-card" aria-labelledby="details-heading">
           <div>
-            <h2>Two-factor login is {user.two_factor_enabled ? "on" : "off"}</h2>
-            <p className="muted small">
-              {user.two_factor_enabled
-                ? "Logging in and payments from 5,000.00 MAD ask for a code from your phone."
-                : "Turn it on to send 5,000.00 MAD or more, and so a leaked password isn't enough to get in."}
-            </p>
-            <button type="button" className="link" onClick={onOpenSecurity}>
-              {user.two_factor_enabled ? "Manage" : "Turn it on"}
-            </button>
+            <h2 id="details-heading">Account details</h2>
+            <dl className="details">
+              <div>
+                <dt>Name</dt>
+                <dd>{name}</dd>
+              </div>
+              <div>
+                <dt>Type</dt>
+                <dd>{typeLabel(wallet)}</dd>
+              </div>
+              <div>
+                <dt>Number</dt>
+                <dd>{accountNumber(wallet.id)}</dd>
+              </div>
+              <div>
+                <dt>Currency</dt>
+                <dd>Moroccan dirham (MAD)</dd>
+              </div>
+              <div>
+                <dt>Opened</dt>
+                <dd>
+                  {new Date(wallet.created_at).toLocaleDateString("en-GB", {
+                    day: "numeric",
+                    month: "long",
+                    year: "numeric",
+                  })}
+                </dd>
+              </div>
+            </dl>
           </div>
         </section>
       </aside>
 
-      {open && <TransactionPanel row={open} walletId={wallet.id} onClose={() => setOpen(null)} />}
+      {open && <TransactionPanel row={open} walletId={wallet.id} own={own} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
 /** Grey shapes where the page will be, so it doesn't jump when the data arrives. */
-function HomeSkeleton() {
+function AccountSkeleton() {
   return (
     <div className="home" aria-busy="true">
       <p className="sr-only" role="status">
-        Loading your wallet…
+        Loading the account…
       </p>
       <div className="home-main" aria-hidden="true">
         <div className="skeleton skeleton-title" />
         <div className="skeleton skeleton-card" />
-        <div className="skeleton-row">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="skeleton skeleton-quick" />
-          ))}
-        </div>
         {[0, 1, 2, 3, 4].map((i) => (
           <div key={i} className="skeleton skeleton-line" />
         ))}
       </div>
     </div>
-  );
-}
-
-type QuickActionProps = { icon: IconName; label: string; onClick: () => void; disabled?: boolean };
-
-function QuickAction({ icon, label, onClick, disabled }: QuickActionProps) {
-  return (
-    <button type="button" className="quick" onClick={onClick} disabled={disabled}>
-      <span className="quick-icon">
-        <Icon name={icon} />
-      </span>
-      {label}
-    </button>
   );
 }
 
@@ -333,43 +323,4 @@ function SummaryTile({ label, tone, icon, children }: SummaryTileProps) {
       <span className="tile-value">{children}</span>
     </div>
   );
-}
-
-function ActivityRow({ row, onOpen }: { row: LedgerRow; onOpen: () => void }) {
-  const kind = row.kind === "deposit" ? "deposit" : row.amount > 0 ? "in" : "out";
-  return (
-    <li>
-      <button type="button" className={`movement ${kind}`} onClick={onOpen}>
-        <span className="movement-icon">
-          <Icon name={kind} />
-        </span>
-        <span className="movement-text">
-          <span className="movement-title">{counterpartyLabel(row)}</span>
-          <span className="movement-meta">
-            {row.note ? `${row.note}, ` : ""}
-            {formatTime(row.created_at)}
-          </span>
-        </span>
-        <span className="movement-amounts">
-          <span className="movement-amount">
-            <Amount centimes={row.amount} signed />
-          </span>
-          <span className="movement-balance">
-            Balance <Amount centimes={row.balanceAfter} />
-          </span>
-        </span>
-      </button>
-    </li>
-  );
-}
-
-function greeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
-}
-
-function formatTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
 }

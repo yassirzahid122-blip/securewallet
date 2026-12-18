@@ -47,9 +47,13 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
 
   return (
     <main className="login">
-      <h1 className="brand-large">SecureWallet</h1>
-      <p className="lede">A dirham wallet whose balance is never stored, only added up from its ledger.</p>
+      <aside className="login-art">
+        <h1 className="brand-large">SecureWallet</h1>
+        <p>A dirham wallet whose balance is never stored, only added up from its ledger.</p>
+      </aside>
+      <div className="login-form">
 
+      <h2>Log in</h2>
       {notice && <p className="notice">{notice}</p>}
 
       {mfaToken === null ? (
@@ -111,6 +115,7 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
         Trying the demo? Run <code>python -m app.cli seed-demo</code>, then log in as{" "}
         <code>demo-ali@example.com</code> with <code>demo-password-123</code>.
       </p>
+      </div>
     </main>
   );
 }

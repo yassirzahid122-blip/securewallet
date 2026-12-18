@@ -54,6 +54,7 @@ export function WalletPage({ api, user }: Props) {
         <h1 id="balance-heading" className="sr-only">
           Balance
         </h1>
+        <div className="balance-tile">
         <p className="wallet-id">
           Wallet {wallet.id}
           {wallet.status !== "active" && <span className="frozen">, frozen by an admin</span>}
@@ -63,6 +64,7 @@ export function WalletPage({ api, user }: Props) {
           Not stored anywhere: added up from your {rows.length === 50 ? "ledger" : `${rows.length} ledger rows`} each
           time you look.
         </p>
+        </div>
         <SendMoney api={api} wallet={wallet} twoFactorOn={user.two_factor_enabled} onSent={load} />
       </section>
 

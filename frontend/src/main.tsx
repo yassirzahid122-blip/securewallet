@@ -1,6 +1,8 @@
 import "@fontsource/public-sans/400.css";
 import "@fontsource/public-sans/600.css";
 import "@fontsource/public-sans/700.css";
+import "@fontsource/reem-kufi/600.css";
+import "@fontsource/reem-kufi/700.css";
 import "./styles.css";
 
 import { StrictMode } from "react";

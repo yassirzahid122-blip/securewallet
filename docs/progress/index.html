@@ -106,13 +106,13 @@ footer{color:var(--soft);font-size:14px}
  <div class="wrap top">
   <div>
    <h1>SecureWallet progress</h1>
-   <p class="meta">Python wallet and payments API · updated Dec 16, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
-   <p class="verdict">Phase 3 is done: brute-force logins get locked, a burst of transfers raises an alert an admin can act on, and every security event lands in a log nobody can edit.</p>
+   <p class="meta">Python wallet and payments API · updated Dec 18, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
+   <p class="verdict">Phase 4 is done: every push runs lint, types, two security scanners and 189 tests, and a fresh clone runs with <code>docker compose up</code>. There is no live URL: hosting was dropped on purpose.</p>
    <div class="figs">
-    <div><b>4 of 7</b><span>phases done</span></div>
-    <div><b>172</b><span>tests passing</span></div>
-    <div><b>10 / 10</b><span>OWASP API risks reviewed</span></div>
-    <div><b>24</b><span>commits pushed</span></div>
+    <div><b>5 of 7</b><span>phases done</span></div>
+    <div><b>189</b><span>tests passing</span></div>
+    <div><b>5</b><span>checks on every push</span></div>
+    <div><b>34</b><span>commits pushed</span></div>
    </div>
   </div>
 
@@ -132,6 +132,41 @@ footer{color:var(--soft);font-size:14px}
 
 <main class="band" style="padding-top:0">
  <div class="wrap">
+
+ <section class="panel" id="phase-4">
+  <div class="head">
+   <h2>Phase 4 · Delivery</h2>
+   <span class="tag">Done Dec 18, 2026</span>
+  </div>
+  <p><b>Done when</b> every push runs the pipeline green and a fresh clone runs with one command, with the demo in the README. <b>Result:</b> CI run <a href="https://github.com/yassirzahid122-blip/securewallet/actions/runs/50280938471">50280938471</a> passed on the latest push. A fresh <code>git clone</code>, with only <code>.env</code> filled in, came up with <code>docker compose up</code> and gave the same demo answers as the dev stack.</p>
+  <p><b>Changed on Dec 18:</b> the plan first asked for a live URL on a free host. Render wanted a card, and the card-free route needed accounts and tokens on Hugging Face, Neon and Upstash. You chose to drop hosting. The production image, the deploy job and a setup script stay in the repo, switched off, with the steps in <code>docs/deploy.md</code>.</p>
+
+  <h3>What was built</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-4"></tbody></table></div>
+
+  <h3>The README demo, run on a fresh clone</h3>
+  <p><code>uv run python scripts/demo.py</code> makes two new users, Ali and Sara, and prints each real answer.</p>
+  <div class="tbl"><table class="stack"><thead><tr><th>Step</th><th>Answer</th></tr></thead><tbody id="live-4"></tbody></table></div>
+
+  <div class="cols">
+   <div>
+    <h3>Checks that passed</h3>
+    <ul class="checks" id="checks-4"></ul>
+   </div>
+   <div>
+    <h3>Try it yourself</h3>
+    <div class="copy"><span style="color:var(--soft);font-size:14px">After filling in <code>.env</code> once</span><button class="cp" data-for="cmd4" type="button">Copy</button></div>
+<pre id="cmd4">docker compose up -d
+uv run python scripts/demo.py</pre>
+    <p style="margin-top:12px;font-size:15px;color:var(--soft)">The README says which three values to set in <code>.env</code>. To see the pipeline, open the repo's <b>Actions</b> tab on GitHub: each push shows two green jobs and a skipped deploy.</p>
+    <h3>Things to know</h3>
+    <ul class="notes" id="notes-4"></ul>
+   </div>
+  </div>
+
+  <h3>Be ready to explain</h3>
+  <dl id="explain-4"></dl>
+ </section>
 
  <section class="panel" id="phase-3">
   <div class="head">
@@ -347,11 +382,162 @@ uv run pytest</pre>
 const repo='https://github.com/yassirzahid122-blip/securewallet/commit/';
 const phases=[
  ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","done"],["3","Security","done"],
- ["4","Delivery","next"],["5","Documentation",""],["6","Frontend (optional)",""]];
+ ["4","Delivery","done"],["5","Documentation","next"],["6","Frontend (optional)",""]];
 document.getElementById('track').innerHTML=phases.map(([n,t,s])=>
  `<a href="${s==='done'?'#phase-'+n:'#track'}" class="${s}"><span class="n">Phase ${n}</span><span class="t">${t}</span><span class="s">${s==='done'?'Done':s==='next'?'Up next':'Not started'}</span><div class="bar"></div></a>`).join('');
 
 const data={
+ "4":{
+ "tasks": [
+  [
+   "CI pipeline",
+   "GitHub Actions on every push: Ruff (style and Bandit's rules), Ruff format, mypy strict, Bandit, pip-audit on the locked production dependencies, and the 189 tests against real PostgreSQL and Redis. Actions are pinned to commit hashes, the token can only read the repo, and a newer push cancels the older run.",
+   "e9d456b"
+  ],
+  [
+   "Production Dockerfile",
+   "Two stages: uv installs the locked dependencies in the first, and only the virtual environment and the app are copied into a slim second one. No dev tools, no compiler, runs as user 1000. 338 MB, against 555 MB for the dev image. On start it runs the migrations, then Uvicorn.",
+   "5827f4e"
+  ],
+  [
+   "Production hardening",
+   "A single <code>DATABASE_URL</code> setting, the real client IP read safely behind a proxy, security headers on every answer (HSTS in production), <code>/</code> redirects to Swagger, sign-ups rate-limited, and asserts in app code replaced with real checks.",
+   "3a4e5d8"
+  ],
+  [
+   "Deploy job and setup script, switched off",
+   "A CI job that would upload the app to a Hugging Face Space after green checks, and <code>deploy/huggingface/setup_space.py</code>, which fills in the Space's settings without echoing secrets. Skipped until a <code>HF_SPACE</code> variable exists.",
+   "6af3d3e"
+  ],
+  [
+   "Demo script",
+   "<code>scripts/demo.py</code>: idempotent retry, overdraft, someone else's wallet, 10 parallel transfers, 2FA on a large transfer, lockout. About a minute.",
+   "b5dc562"
+  ],
+  [
+   "README",
+   "What it does, how to run it, a Swagger screenshot, an unedited demo run, and how it's tested, with the CI badge.",
+   "ef7be48"
+  ]
+ ],
+ "live": [
+  [
+   "Ali sends 250.00 MAD, then retries with the same Idempotency-Key",
+   "201, transfer 8333 both times; Sara has 250.00 MAD, not 500.00"
+  ],
+  [
+   "Sara (250.00 MAD) sends 1,000.00 MAD",
+   "409 <code>insufficient_funds</code>"
+  ],
+  [
+   "Sara reads Ali's wallet, then sends from it",
+   "404 <code>wallet_not_found</code> both times"
+  ],
+  [
+   "10 transfers at once, 5 each way",
+   "201 × 10; 10,000.00 MAD in both wallets before and after"
+  ],
+  [
+   "Ali sends 6,000.00 MAD with no 2FA set up",
+   "403 <code>two_factor_setup_required</code>"
+  ],
+  [
+   "Ali turns 2FA on, then sends without a code",
+   "204, then 403 <code>two_factor_code_required</code>"
+  ],
+  [
+   "With a fresh code, then the same code again",
+   "201, then 403 <code>invalid_two_factor_code</code>"
+  ],
+  [
+   "5 wrong passwords on Sara's account, then the right one",
+   "401 × 5, then 401: locked"
+  ],
+  [
+   "Final balances from the ledger",
+   "Ali 3,725.00 + Sara 6,275.00 = the 10,000.00 deposited"
+  ]
+ ],
+ "checks": [
+  [
+   "CI on GitHub, latest push",
+   "Lint, types and security scans in 22 s; tests in 1 min 47 s; deploy skipped as intended"
+  ],
+  [
+   "uv run pytest",
+   "189 passed in 125 s, against PostgreSQL 17 and Redis 8 in Testcontainers"
+  ],
+  [
+   "Ruff, Ruff format and mypy strict",
+   "All checks passed, no issues in 49 source files"
+  ],
+  [
+   "Bandit and pip-audit",
+   "No findings; no known vulnerabilities in the locked production dependencies"
+  ],
+  [
+   "Production image, run with production settings",
+   "Migrations ran, Docker health check healthy, process is uid 1000, HSTS and other headers present"
+  ],
+  [
+   "Forged <code>X-Forwarded-For</code> behind one proxy hop",
+   "The audit log kept the address the proxy saw, not the forged one"
+  ],
+  [
+   "Fresh clone, <code>.env</code> filled in, <code>docker compose up</code>",
+   "Healthy, and the demo gave the same answers as above"
+  ]
+ ],
+ "notes": [
+  "<b>No live URL.</b> The Finish line in PLAN.md now asks for a repo that runs with one command instead. Turning hosting on later takes the steps in <code>docs/deploy.md</code>; no code changes.",
+  "The repo is still private, so the README's CI badge only shows for you. It works for everyone once the repo is public (Phase 5).",
+  "The README is a first version. Phase 5 adds the architecture, API examples and design notes.",
+  "The demo leaves two users with a random tag in the dev database each time it runs. That's harmless; <code>docker compose down -v</code> wipes everything.",
+  "Large transfers need a code in an <code>X-TOTP-Code</code> header, and each code works once. That's why the demo waits up to 30 seconds."
+ ],
+ "explain": [
+  [
+   "What runs on every push, and why each one?",
+   "Ruff catches bugs and style, mypy catches type errors, Bandit looks for insecure code, pip-audit checks the dependencies against known vulnerabilities, and pytest proves the behaviour. Any of them failing makes the run red."
+  ],
+  [
+   "Why pin GitHub Actions to a commit hash?",
+   "A tag like <code>v4</code> can be moved to different code by whoever controls the action. A commit hash can't change, so a hijacked action can't slip into the pipeline."
+  ],
+  [
+   "Why does pip-audit read an exported requirements file?",
+   "It checks exactly what <code>uv.lock</code> installs, with hashes, and only production dependencies. Auditing the CI's own environment would mix in test tools and could miss what really ships."
+  ],
+  [
+   "Why a two-stage Dockerfile?",
+   "The first stage has uv and the build cache. The final image gets only the installed packages and the app, so it is smaller and has fewer tools an attacker could use."
+  ],
+  [
+   "Why run as a non-root user?",
+   "If someone breaks into the app, they get an unprivileged user that can't write to the app's files or install anything. The files are owned by root and only readable by the app user."
+  ],
+  [
+   "How do you get the client's real IP behind a proxy?",
+   "The proxy appends the address it saw to <code>X-Forwarded-For</code>. Anyone can put fake entries at the front, so the app reads from the right, skipping exactly as many entries as there are trusted proxies (<code>TRUSTED_PROXY_HOPS</code>). With 0, it ignores the header."
+  ],
+  [
+   "What do the security headers do?",
+   "<code>nosniff</code> stops browsers guessing content types, <code>no-store</code> keeps tokens out of caches, the CSP and <code>X-Frame-Options</code> stop other sites framing the API, and HSTS tells browsers to use HTTPS only. HSTS is sent only in production, so it can't break localhost."
+  ],
+  [
+   "Why replace <code>assert</code> in app code?",
+   "Python drops asserts when run with <code>-O</code>, so a check written as an assert can silently disappear in production. Bandit flags it (B101); the checks now raise real errors."
+  ],
+  [
+   "Why did you drop hosting?",
+   "The free hosts wanted a card or several accounts with tokens to manage, for a project nobody pays for. The image, the deploy job and the guide are ready, so going live is configuration, not code."
+  ],
+  [
+   "What is the difference between the dev and production images?",
+   "The dev image has the test tools and reloads on code changes, through a mounted folder. The production image has neither, runs as a non-root user and starts by running migrations."
+  ]
+ ]
+},
  "3":{
  "tasks": [
   [
@@ -698,6 +884,7 @@ for(const [n,d] of Object.entries(data)){
  document.getElementById('notes-'+n).innerHTML=d.notes.map(x=>`<li>${x}</li>`).join('');
  document.getElementById('explain-'+n).innerHTML=d.explain.map(([q,a])=>`<dt>${q}</dt><dd>${a}</dd>`).join('');
 }
+document.getElementById('live-4').innerHTML=data["4"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-3').innerHTML=data["3"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('eps').innerHTML=data["1"].eps.map(([m,p])=>`<p><span>${m}</span><code>${p}</code></p>`).join('');
 

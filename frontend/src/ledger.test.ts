@@ -70,9 +70,9 @@ it("adds up this month's money in and out, leaving older months out", () => {
   expect(totals).toEqual({ moneyIn: 4_550, moneyOut: 12_000, count: 2 });
 });
 
-it("names the other person when they set a name, the wallet otherwise", () => {
+it("names the other person when they set a name, the account otherwise", () => {
   expect(counterpartyLabel({ ...item(1, -500), counterparty_name: "Sara B." })).toBe("To Sara B.");
-  expect(counterpartyLabel(item(1, 500))).toBe("From wallet 2");
+  expect(counterpartyLabel(item(1, 500))).toBe("From account 2");
   expect(counterpartyLabel({ ...item(1, 500), kind: "deposit" })).toBe("Money added");
 });
 
@@ -118,7 +118,7 @@ it("writes a CSV statement with exact amounts", () => {
 
   expect(header).toBe("Date,Time,Description,Note,Amount (MAD),Balance after (MAD),Reference");
   expect(line).toContain('"Pizza, ""large"""'); // commas and quotes escaped
-  expect(line).toContain(",-12.50,987.50,SW-00000007");
+  expect(line).toContain(",-12.50,987.50,AT-00000007");
 });
 
 it("stops a note from running as a spreadsheet formula (CSV injection)", () => {
@@ -147,4 +147,12 @@ it("lists the people you paid most recently, each once", () => {
     { walletId: 861, name: "Sara B." },
     { walletId: 863, name: null },
   ]);
+});
+
+it("names your own accounts by their names, and check deposits as such", () => {
+  const own = new Map([[2, "Trip to Japan"]]);
+  expect(counterpartyLabel(item(1, -500), own)).toBe("To Trip to Japan");
+  expect(
+    counterpartyLabel({ ...item(1, 500), kind: "deposit", counterparty_wallet_id: null, note: "Mobile check deposit #4" }),
+  ).toBe("Check deposit");
 });

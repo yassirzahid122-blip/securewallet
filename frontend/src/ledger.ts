@@ -59,9 +59,14 @@ function dayKey(date: Date): string {
 }
 
 /** "Sara B." when the other person set a name, otherwise their wallet number. */
-export function counterpartyLabel(item: HistoryItem): string {
-  if (item.kind === "deposit") return "Money added";
-  const who = item.counterparty_name ?? `wallet ${item.counterparty_wallet_id}`;
+/**
+ * What a movement is, in a few words. `own` maps the person's other accounts to their
+ * names, so money moved to savings reads "To Trip to Japan", not "To Ali A.".
+ */
+export function counterpartyLabel(item: HistoryItem, own?: ReadonlyMap<number, string>): string {
+  if (item.kind === "deposit") return item.note?.startsWith("Mobile check deposit") ? "Check deposit" : "Money added";
+  const mine = item.counterparty_wallet_id === null ? undefined : own?.get(item.counterparty_wallet_id);
+  const who = mine ?? item.counterparty_name ?? `account ${item.counterparty_wallet_id}`;
   return item.kind === "transfer_in" ? `From ${who}` : `To ${who}`;
 }
 
@@ -149,7 +154,7 @@ function plainAmount(centimes: number): string {
 
 /** The reference printed on receipts and statements, from the transfer id. */
 export function reference(transferId: number): string {
-  return `SW-${String(transferId).padStart(8, "0")}`;
+  return `AT-${String(transferId).padStart(8, "0")}`;
 }
 
 export type Payee = { walletId: number; name: string | null };

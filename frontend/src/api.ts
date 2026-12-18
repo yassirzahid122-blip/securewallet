@@ -1,4 +1,4 @@
-// The only module that talks to the SecureWallet API.
+// The only module that talks to the API.
 //
 // Tokens live in memory only, never in localStorage: a script injected into the page
 // could read localStorage, and a stolen refresh token keeps working for days. The cost
@@ -13,7 +13,35 @@ export type User = {
   two_factor_enabled: boolean;
   is_admin: boolean;
 };
-export type Wallet = { id: number; currency: string; status: string; balance: number };
+export type AccountType = "checking" | "savings";
+export type Wallet = {
+  id: number;
+  currency: string;
+  account_type: AccountType;
+  nickname: string | null;
+  status: string;
+  created_at: string;
+  balance: number;
+};
+export type CheckStatus = "pending" | "approved" | "rejected";
+export type Check = {
+  id: number;
+  wallet_id: number;
+  amount: number;
+  status: CheckStatus;
+  rejection_reason: string | null;
+  created_at: string;
+  reviewed_at: string | null;
+};
+export type AdminCheck = Check & { user_id: number; user_email: string };
+export type Message = { id: number; from_bank: boolean; body: string; created_at: string };
+export type Conversation = {
+  customer_id: number;
+  customer_email: string;
+  last_at: string;
+  last_from_bank: boolean;
+  count: number;
+};
 export type Transfer = {
   id: number;
   kind: string;
@@ -67,6 +95,7 @@ export class ApiError extends Error {
 
 type RequestOptions = {
   json?: unknown;
+  multipart?: FormData;
   form?: Record<string, string>;
   headers?: Record<string, string>;
   auth?: boolean;
@@ -116,7 +145,10 @@ export class Api {
 
   me = () => this.request<User>("GET", "/auth/me");
   wallets = () => this.request<Wallet[]>("GET", "/wallets");
-  createWallet = () => this.request<Wallet>("POST", "/wallets", { json: { currency: "MAD" } });
+  openAccount = (accountType: AccountType, nickname: string) =>
+    this.request<Wallet>("POST", "/wallets", {
+      json: { currency: "MAD", account_type: accountType, nickname: nickname.trim() || null },
+    });
   history = (walletId: number) =>
     this.request<HistoryItem[]>("GET", `/wallets/${walletId}/history?limit=${HISTORY_LIMIT}`);
   recipient = (walletId: number) => this.request<Recipient>("GET", `/wallets/${walletId}/recipient`);
@@ -133,6 +165,21 @@ export class Api {
       headers,
     });
   }
+
+  depositCheck = (walletId: number, amount: number, front: Blob, back: Blob) => {
+    const form = new FormData();
+    form.append("wallet_id", String(walletId));
+    form.append("amount", String(amount));
+    form.append("front", front, "front.jpg");
+    form.append("back", back, "back.jpg");
+    return this.request<Check>("POST", "/checks", { multipart: form });
+  };
+  checks = () => this.request<Check[]>("GET", "/checks");
+  /** Photos need the login token, so they're fetched here and shown from a blob: URL. */
+  checkPhoto = (id: number, side: "front" | "back") => this.blob(`/checks/${id}/${side}`);
+
+  messages = () => this.request<Message[]>("GET", "/messages");
+  sendMessage = (body: string) => this.request<Message>("POST", "/messages", { json: { body } });
 
   startTwoFactor = () => this.request<TwoFactorSetup>("POST", "/auth/2fa/setup");
   enableTwoFactor = (code: string) =>
@@ -154,6 +201,25 @@ export class Api {
     this.request<unknown>("POST", `/admin/alerts/${id}/review`, {
       json: { resolution, freeze_wallet: freezeWallet },
     });
+
+  adminChecks = (status: CheckStatus) => this.request<AdminCheck[]>("GET", `/admin/checks?status=${status}`);
+  adminCheckPhoto = (id: number, side: "front" | "back") => this.blob(`/admin/checks/${id}/${side}`);
+  approveCheck = (id: number) => this.request<AdminCheck>("POST", `/admin/checks/${id}/approve`);
+  rejectCheck = (id: number, reason: string) =>
+    this.request<AdminCheck>("POST", `/admin/checks/${id}/reject`, { json: { reason } });
+  conversations = () => this.request<Conversation[]>("GET", "/admin/messages");
+  conversation = (customerId: number) => this.request<Message[]>("GET", `/admin/messages/${customerId}`);
+  answer = (customerId: number, body: string) =>
+    this.request<Message>("POST", `/admin/messages/${customerId}`, { json: { body } });
+
+  private async blob(path: string): Promise<Blob> {
+    let response = await this.send("GET", path, {});
+    if (response.status === 401 && this.tokens && (await isTokenError(response)) && (await this.refresh())) {
+      response = await this.send("GET", path, {});
+    }
+    if (!response.ok) return this.read<Blob>(response);
+    return response.blob();
+  }
 
   private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
     const response = await this.send(method, path, options);
@@ -177,6 +243,9 @@ export class Api {
     if (options.json !== undefined) {
       headers["Content-Type"] = "application/json";
       body = JSON.stringify(options.json);
+    } else if (options.multipart) {
+      // No Content-Type here: the browser sets it, with the boundary between the parts.
+      body = options.multipart;
     } else if (options.form) {
       body = new URLSearchParams(options.form);
     }

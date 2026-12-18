@@ -27,17 +27,29 @@ def _not_found() -> ApiError:
 
 def _out(view: WalletView) -> WalletOut:
     w = view.wallet
-    return WalletOut(id=w.id, currency=w.currency, status=w.status, balance=view.balance)
+    return WalletOut(
+        id=w.id,
+        currency=w.currency,
+        account_type=w.account_type,
+        nickname=w.nickname,
+        status=w.status,
+        created_at=w.created_at,
+        balance=view.balance,
+    )
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_wallet(body: WalletCreate, user: CurrentUser, session: SessionDep) -> WalletOut:
+    """Open an account: checking or savings, with an optional nickname. Up to 5 each."""
     try:
-        return _out(wallets.create(session, user.id, body.currency))
-    except wallets.WalletAlreadyExistsError:
+        view = wallets.create(session, user.id, body.currency, body.account_type, body.nickname)
+    except wallets.AccountLimitError:
         raise ApiError(
-            status.HTTP_409_CONFLICT, "wallet_exists", f"You already have a {body.currency} wallet"
+            status.HTTP_409_CONFLICT,
+            "account_limit",
+            f"You can have up to {wallets.MAX_ACCOUNTS} accounts",
         ) from None
+    return _out(view)
 
 
 @router.get("")

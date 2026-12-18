@@ -2,10 +2,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.models import Transfer, Wallet
+from app.models import Transfer, User, Wallet
 from app.repositories import wallets
 from app.security import audit
 from app.services import people
@@ -16,7 +15,11 @@ class WalletNotFoundError(Exception):
     """The wallet does not exist, or it belongs to someone else (we don't say which)."""
 
 
-class WalletAlreadyExistsError(Exception):
+# Enough for checking, savings and a few goals; a cap so a script can't open thousands.
+MAX_ACCOUNTS = 5
+
+
+class AccountLimitError(Exception):
     pass
 
 
@@ -53,18 +56,29 @@ class RecipientNotFoundError(Exception):
     """No user wallet has this number (the system wallet doesn't count)."""
 
 
-def create(session: Session, user_id: int, currency: str) -> WalletView:
-    if wallets.get_for_user(session, user_id, currency) is not None:
-        raise WalletAlreadyExistsError
-    wallet = Wallet(user_id=user_id, currency=currency)
-    session.add(wallet)
-    try:
-        session.flush()  # gives the wallet its id, for the audit entry
-        audit.record(session, "wallet.created", user_id, {"wallet_id": wallet.id})
-        session.commit()
-    except IntegrityError as error:
+def create(
+    session: Session,
+    user_id: int,
+    currency: str,
+    account_type: str = "checking",
+    nickname: str | None = None,
+) -> WalletView:
+    # Lock the user's row first: two "open an account" requests at the same moment would
+    # otherwise both count 4 accounts and both open a 5th and 6th. With the lock, the
+    # second one waits, then counts 5 and is refused.
+    session.get(User, user_id, with_for_update=True)
+    if len(wallets.list_for_user(session, user_id)) >= MAX_ACCOUNTS:
         session.rollback()
-        raise WalletAlreadyExistsError from error
+        raise AccountLimitError
+    wallet = Wallet(
+        user_id=user_id, currency=currency, account_type=account_type, nickname=nickname
+    )
+    session.add(wallet)
+    session.flush()  # gives the wallet its id and created_at, for the audit entry
+    audit.record(
+        session, "wallet.created", user_id, {"wallet_id": wallet.id, "account_type": account_type}
+    )
+    session.commit()
     return WalletView(wallet, 0)
 
 

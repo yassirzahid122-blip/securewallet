@@ -11,12 +11,6 @@ def get(session: Session, wallet_id: int) -> Wallet | None:
     return session.get(Wallet, wallet_id)
 
 
-def get_for_user(session: Session, user_id: int, currency: str) -> Wallet | None:
-    return session.scalar(
-        select(Wallet).where(Wallet.user_id == user_id, Wallet.currency == currency)
-    )
-
-
 def list_for_user(session: Session, user_id: int) -> Sequence[Wallet]:
     return session.scalars(
         select(Wallet).where(Wallet.user_id == user_id).order_by(Wallet.id)

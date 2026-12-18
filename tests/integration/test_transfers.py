@@ -285,3 +285,35 @@ def test_bad_notes_are_refused_and_move_no_money(
 
     assert response.status_code == 422
     assert _balance(client, ali) == 10_000
+
+
+def test_moving_money_between_your_own_accounts(
+    client: TestClient, open_account: Callable[[str, int], Account]
+) -> None:
+    ali = open_account("ali@example.com", 10_000)
+    savings = client.post(
+        "/wallets", json={"currency": "MAD", "account_type": "savings"}, headers=ali.headers
+    ).json()["id"]
+
+    response = client.post(
+        "/transfers",
+        json={
+            "from_wallet_id": ali.wallet_id,
+            "to_wallet_id": savings,
+            "amount": 4_000,
+            "note": "Monthly saving",
+        },
+        headers=ali.headers,
+    )
+
+    assert response.status_code == 201
+    assert _balance(client, ali) == 6_000
+    assert client.get(f"/wallets/{savings}", headers=ali.headers).json()["balance"] == 4_000
+    # The same two-entry rule as any transfer: the money only moved.
+    assert (
+        _count(
+            "SELECT sum(amount) FROM ledger_entries WHERE amount > 0 AND transfer_id IN "
+            "(SELECT id FROM transfers WHERE kind = 'transfer')"
+        )
+        == 4_000
+    )

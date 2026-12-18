@@ -3,6 +3,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 
+from app.schemas.text import Nickname
+
 # 1,000,000.00 MAD: a cap per operation, so a typo or an abuse cannot move absurd amounts.
 MAX_AMOUNT = 100_000_000
 
@@ -13,14 +15,22 @@ Centimes = Annotated[StrictInt, Field(gt=0, le=MAX_AMOUNT, description="Amount i
 Currency = Literal["MAD"]
 
 
+AccountType = Literal["checking", "savings"]
+
+
 class WalletCreate(BaseModel):
     currency: Currency = "MAD"
+    account_type: AccountType = "checking"
+    nickname: Nickname | None = None
 
 
 class WalletOut(BaseModel):
     id: int
     currency: str
+    account_type: str
+    nickname: str | None
     status: str
+    created_at: datetime
     balance: int = Field(description="Balance in centimes, computed from the ledger")
 
 

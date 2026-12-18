@@ -1,4 +1,5 @@
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 
 import httpx
 import pytest
@@ -51,10 +52,52 @@ def test_new_wallet_starts_at_zero(client: TestClient, ali: Headers) -> None:
     assert body["balance"] == 0
 
 
-def test_one_wallet_per_currency(client: TestClient, ali: Headers) -> None:
+def test_a_user_can_open_checking_and_savings_accounts(client: TestClient, ali: Headers) -> None:
     _wallet(client, ali)
+    response = client.post(
+        "/wallets",
+        json={"currency": "MAD", "account_type": "savings", "nickname": "  Trip to Japan "},
+        headers=ali,
+    )
 
-    assert client.post("/wallets", json={"currency": "MAD"}, headers=ali).status_code == 409
+    assert response.status_code == 201
+    assert response.json()["account_type"] == "savings"
+    assert response.json()["nickname"] == "Trip to Japan"
+    accounts = client.get("/wallets", headers=ali).json()
+    assert [a["account_type"] for a in accounts] == ["checking", "savings"]
+
+
+def test_at_most_five_accounts(client: TestClient, ali: Headers) -> None:
+    for _ in range(5):
+        _wallet(client, ali)
+
+    response = client.post("/wallets", json={"currency": "MAD"}, headers=ali)
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "account_limit"
+
+
+def test_the_limit_holds_when_accounts_are_opened_at_the_same_moment(
+    live_server: str, ali: Headers
+) -> None:
+    # Ten requests at once, from real threads: only five may succeed.
+    def open_one(_: int) -> int:
+        return httpx.post(
+            f"{live_server}/wallets", json={"currency": "MAD"}, headers=ali, timeout=30
+        ).status_code
+
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        codes = list(pool.map(open_one, range(10)))
+
+    assert sorted(codes) == [201] * 5 + [409] * 5
+
+
+def test_unknown_account_types_are_refused(client: TestClient, ali: Headers) -> None:
+    response = client.post(
+        "/wallets", json={"currency": "MAD", "account_type": "crypto"}, headers=ali
+    )
+
+    assert response.status_code == 422
 
 
 def test_unsupported_currency_is_rejected(client: TestClient, ali: Headers) -> None:

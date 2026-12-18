@@ -18,7 +18,6 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     String,
-    UniqueConstraint,
     func,
     text,
 )
@@ -30,9 +29,9 @@ from app.db import Base
 class Wallet(Base):
     __tablename__ = "wallets"
     __table_args__ = (
-        # One wallet per user and currency.
-        UniqueConstraint("user_id", "currency", name="uq_wallets_user_id_currency"),
         CheckConstraint("kind IN ('user', 'system')", name="kind"),
+        CheckConstraint("account_type IN ('checking', 'savings')", name="account_type"),
+        Index("ix_wallets_user_id", "user_id"),
         CheckConstraint("status IN ('active', 'frozen')", name="status"),
         # A user wallet has an owner; the system wallet has none.
         CheckConstraint("(kind = 'system') = (user_id IS NULL)", name="owner_matches_kind"),
@@ -49,6 +48,10 @@ class Wallet(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
     kind: Mapped[str] = mapped_column(String(10), server_default="user")
     currency: Mapped[str] = mapped_column(String(3))
+    # A user can hold several accounts (see MAX_ACCOUNTS in app/services/wallets.py).
+    # Both types follow the same ledger rules; the type is what the customer chose it for.
+    account_type: Mapped[str] = mapped_column(String(10), server_default="checking")
+    nickname: Mapped[str | None] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(10), server_default="active")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

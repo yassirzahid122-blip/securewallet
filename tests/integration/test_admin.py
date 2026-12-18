@@ -172,7 +172,9 @@ def test_admin_actions_are_in_the_audit_log(
     )
 
     # The audit log is never emptied between tests: read this admin's entries only.
-    admin_id = client.get("/auth/me", headers=admin).json()["id"]
+    me = client.get("/auth/me", headers=admin).json()
+    assert me["is_admin"] is True
+    admin_id = me["id"]
 
     def logged(action: str) -> list[dict[str, Any]]:
         params = {"action": action, "user_id": admin_id}

@@ -23,6 +23,9 @@ class UserOut(BaseModel):
     id: int
     email: str
     two_factor_enabled: bool
+    # Lets a frontend show the admin page. It reveals nothing new: the user can already
+    # call /admin routes and see the 403. The routes themselves still check the role.
+    is_admin: bool
 
 
 class TokenResponse(BaseModel):

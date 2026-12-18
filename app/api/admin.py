@@ -3,12 +3,15 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
+from fastapi.responses import Response
 
+from app.api.checks import check_not_found, photo_response
 from app.api.deps import Claims, CurrentUser, SessionDep
 from app.api.errors import ApiError
-from app.models import FraudAlert, User
+from app.models import Check, FraudAlert, User
 from app.schemas.admin import AlertOut, AuditEntryOut, ReviewRequest, WalletStatusOut
-from app.services import admin
+from app.schemas.checks import AdminCheckOut, RejectCheckRequest
+from app.services import admin, checks, wallets
 
 
 def require_admin(user: CurrentUser, claims: Claims) -> User:
@@ -114,3 +117,75 @@ def read_audit_log(
     """The audit log, newest first, filtered by user or action."""
     entries = admin.read_audit_log(session, user_id, action, limit, offset)
     return [AuditEntryOut.model_validate(entry) for entry in entries]
+
+
+# Check deposits
+
+
+def _check_out(check: Check, session: SessionDep) -> AdminCheckOut:
+    owner = session.get(User, check.user_id)
+    return AdminCheckOut(
+        id=check.id,
+        wallet_id=check.wallet_id,
+        amount=check.amount,
+        status=check.status,
+        rejection_reason=check.rejection_reason,
+        created_at=check.created_at,
+        reviewed_at=check.reviewed_at,
+        user_id=check.user_id,
+        user_email=owner.email if owner else "",
+    )
+
+
+def _already_reviewed() -> ApiError:
+    return ApiError(
+        status.HTTP_409_CONFLICT, "check_already_reviewed", "This check was already reviewed"
+    )
+
+
+@router.get("/checks")
+def list_checks(
+    session: SessionDep,
+    check_status: Annotated[checks.CheckStatus, Query(alias="status")] = "pending",
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[AdminCheckOut]:
+    """Check deposits to review (oldest first), or already approved or rejected ones."""
+    found = checks.list_for_review(session, check_status, limit, offset)
+    return [_check_out(check, session) for check in found]
+
+
+@router.get("/checks/{check_id}/{side}", response_class=Response)
+def check_photo(check_id: int, side: checks.Side, session: SessionDep) -> Response:
+    try:
+        return photo_response(checks.photo(session, check_id, side, user_id=None))
+    except checks.CheckNotFoundError:
+        raise check_not_found() from None
+
+
+@router.post("/checks/{check_id}/approve")
+def approve_check(check_id: int, admin_user: Admin, session: SessionDep) -> AdminCheckOut:
+    """Credit the check to its account. Works once: a second approval gets 409."""
+    try:
+        return _check_out(checks.approve(session, admin_user.id, check_id), session)
+    except checks.CheckNotFoundError:
+        raise check_not_found() from None
+    except checks.AlreadyReviewedError:
+        raise _already_reviewed() from None
+    except wallets.WalletNotActiveError:
+        raise ApiError(
+            status.HTTP_409_CONFLICT, "wallet_not_active", "The account is frozen"
+        ) from None
+
+
+@router.post("/checks/{check_id}/reject")
+def reject_check(
+    check_id: int, body: RejectCheckRequest, admin_user: Admin, session: SessionDep
+) -> AdminCheckOut:
+    """Refuse a check, with a reason the customer sees. No money moves."""
+    try:
+        return _check_out(checks.reject(session, admin_user.id, check_id, body.reason), session)
+    except checks.CheckNotFoundError:
+        raise check_not_found() from None
+    except checks.AlreadyReviewedError:
+        raise _already_reviewed() from None

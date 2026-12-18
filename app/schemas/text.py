@@ -19,3 +19,4 @@ def plain_text(max_length: int) -> object:
 FullName = Annotated[str, plain_text(80)]
 Note = Annotated[str, plain_text(140)]
 Nickname = Annotated[str, plain_text(40)]
+Reason = Annotated[str, plain_text(200)]

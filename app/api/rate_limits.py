@@ -49,3 +49,8 @@ def limit_transfers(user: CurrentUser) -> None:
 def limit_recipient_lookups(user: CurrentUser) -> None:
     """Per user: the name check must not become a way to list every user's name."""
     _enforce(f"recipient-lookup:{user.id}", get_settings().recipient_lookups_per_minute)
+
+
+def limit_check_deposits(user: CurrentUser) -> None:
+    """Per user: decoding photos costs CPU, so uploads can't come in a flood."""
+    _enforce(f"check-deposit:{user.id}", get_settings().check_deposits_per_minute)

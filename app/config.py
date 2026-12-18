@@ -65,6 +65,8 @@ class Settings(BaseSettings):
     # Checking who owns a wallet number. Low enough that nobody can walk through every
     # number to collect names, high enough for someone typing a few numbers by hand.
     recipient_lookups_per_minute: int = 20
+    # Each check upload is up to 10 MB of photos to decode: a few a minute is plenty.
+    check_deposits_per_minute: int = 5
     max_failed_logins: int = 5
     lockout_minutes: int = 15
 

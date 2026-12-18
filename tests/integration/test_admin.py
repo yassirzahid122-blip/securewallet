@@ -3,58 +3,15 @@
 from collections.abc import Callable
 from typing import Any
 
-import pyotp
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from app import db
 from app.cli import main as cli
-from app.security import totp
-from tests.integration.conftest import PASSWORD
+from tests.integration.conftest import ADMIN, password_login
 
 Headers = dict[str, str]
-ADMIN = "admin@example.com"
-
-
-class Clock:
-    now = 1_800_000_000.0
-
-
-@pytest.fixture
-def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
-    fake = Clock()
-    monkeypatch.setattr(totp, "current_time", lambda: fake.now)
-    return fake
-
-
-def _two_factor_login(client: TestClient, email: str, clock: Clock) -> Headers:
-    """Turn 2FA on for a registered user, then log in with password + code."""
-    headers = _password_login(client, email)
-    secret = client.post("/auth/2fa/setup", headers=headers).json()["secret"]
-    client.post(
-        "/auth/2fa/enable", json={"code": pyotp.TOTP(secret).at(clock.now)}, headers=headers
-    )
-    clock.now += 30
-    mfa_token = client.post("/auth/login", data={"username": email, "password": PASSWORD}).json()[
-        "mfa_token"
-    ]
-    tokens = client.post(
-        "/auth/login/2fa", json={"mfa_token": mfa_token, "code": pyotp.TOTP(secret).at(clock.now)}
-    ).json()
-    return {"Authorization": f"Bearer {tokens['access_token']}"}
-
-
-def _password_login(client: TestClient, email: str) -> Headers:
-    token = client.post("/auth/login", data={"username": email, "password": PASSWORD}).json()
-    return {"Authorization": f"Bearer {token['access_token']}"}
-
-
-@pytest.fixture
-def admin(client: TestClient, make_user: Callable[[str], Headers], clock: Clock) -> Headers:
-    make_user(ADMIN)
-    assert cli(["make-admin", ADMIN]) == 0
-    return _two_factor_login(client, ADMIN, clock)
 
 
 @pytest.fixture
@@ -99,7 +56,7 @@ def test_an_admin_must_have_logged_in_with_2fa(
     make_user(ADMIN)
     cli(["make-admin", ADMIN])
 
-    response = client.get("/admin/alerts", headers=_password_login(client, ADMIN))
+    response = client.get("/admin/alerts", headers=password_login(client, ADMIN))
 
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "two_factor_login_required"

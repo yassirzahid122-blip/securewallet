@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from app.api import (
     admin,
     auth,
+    checks,
     errors,
     health,
     security_headers,
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
     app.include_router(two_factor.router)
     app.include_router(wallets.router)
     app.include_router(transfers.router)
+    app.include_router(checks.router)
     app.include_router(admin.router)
     return app
 

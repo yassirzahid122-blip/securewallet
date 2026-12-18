@@ -54,3 +54,8 @@ def limit_recipient_lookups(user: CurrentUser) -> None:
 def limit_check_deposits(user: CurrentUser) -> None:
     """Per user: decoding photos costs CPU, so uploads can't come in a flood."""
     _enforce(f"check-deposit:{user.id}", get_settings().check_deposits_per_minute)
+
+
+def limit_messages(user: CurrentUser) -> None:
+    """Per user: a script can't flood the bank's inbox."""
+    _enforce(f"message:{user.id}", get_settings().messages_per_minute)

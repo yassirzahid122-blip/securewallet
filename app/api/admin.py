@@ -11,7 +11,8 @@ from app.api.errors import ApiError
 from app.models import Check, FraudAlert, User
 from app.schemas.admin import AlertOut, AuditEntryOut, ReviewRequest, WalletStatusOut
 from app.schemas.checks import AdminCheckOut, RejectCheckRequest
-from app.services import admin, checks, wallets
+from app.schemas.messages import ConversationOut, MessageIn, MessageOut
+from app.services import admin, checks, messages, wallets
 
 
 def require_admin(user: CurrentUser, claims: Claims) -> User:
@@ -189,3 +190,33 @@ def reject_check(
         raise check_not_found() from None
     except checks.AlreadyReviewedError:
         raise _already_reviewed() from None
+
+
+# Secure messages
+
+
+@router.get("/messages")
+def list_conversations(
+    session: SessionDep, limit: Annotated[int, Query(ge=1, le=100)] = 50
+) -> list[ConversationOut]:
+    """Customers who wrote to the bank, those waiting for an answer first."""
+    return [ConversationOut.model_validate(c) for c in messages.conversations(session, limit)]
+
+
+@router.get("/messages/{customer_id}")
+def read_conversation(customer_id: int, session: SessionDep) -> list[MessageOut]:
+    return [MessageOut.model_validate(m) for m in messages.conversation(session, customer_id)]
+
+
+@router.post("/messages/{customer_id}", status_code=status.HTTP_201_CREATED)
+def answer_customer(
+    customer_id: int, body: MessageIn, admin_user: Admin, session: SessionDep
+) -> MessageOut:
+    """Answer a customer, for the bank."""
+    try:
+        message = messages.answer(session, admin_user.id, customer_id, body.body)
+    except messages.CustomerNotFoundError:
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "customer_not_found", "Customer not found"
+        ) from None
+    return MessageOut.model_validate(message)

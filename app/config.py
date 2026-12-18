@@ -67,6 +67,7 @@ class Settings(BaseSettings):
     recipient_lookups_per_minute: int = 20
     # Each check upload is up to 10 MB of photos to decode: a few a minute is plenty.
     check_deposits_per_minute: int = 5
+    messages_per_minute: int = 10
     max_failed_logins: int = 5
     lockout_minutes: int = 15
 

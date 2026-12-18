@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { AdminPage } from "./AdminPage";
 import { Api, type User } from "./api";
+import { Icon, type IconName } from "./Icon";
 import { LoginPage } from "./LoginPage";
 import { SecurityPage } from "./SecurityPage";
 import { WalletPage } from "./WalletPage";
@@ -45,45 +46,43 @@ export function App({ api: given }: { api?: Api }) {
     setUser(null);
   }
 
+  const pages: { view: View; label: string; icon: IconName }[] = [
+    { view: "wallet", label: "Home", icon: "home" },
+    { view: "security", label: "Security", icon: "shield" },
+    ...(user.is_admin ? [{ view: "admin" as const, label: "Fraud alerts", icon: "flag" as const }] : []),
+  ];
+
   return (
     <div className="shell">
-      <header className="bar">
+      <aside className="sidebar">
         <span className="brand">SecureWallet</span>
-        <nav aria-label="Pages">
-          <button
-            type="button"
-            className="tab"
-            aria-current={view === "wallet" ? "page" : undefined}
-            onClick={() => setView("wallet")}
-          >
-            Wallet
-          </button>
-          <button
-            type="button"
-            className="tab"
-            aria-current={view === "security" ? "page" : undefined}
-            onClick={() => setView("security")}
-          >
-            Security
-          </button>
-          {user.is_admin && (
+        <nav aria-label="Pages" className="nav">
+          {pages.map((page) => (
             <button
+              key={page.view}
               type="button"
-              className="tab"
-              aria-current={view === "admin" ? "page" : undefined}
-              onClick={() => setView("admin")}
+              className="nav-item"
+              aria-current={view === page.view ? "page" : undefined}
+              onClick={() => setView(page.view)}
             >
-              Fraud alerts
+              <Icon name={page.icon} />
+              {page.label}
             </button>
-          )}
+          ))}
         </nav>
-        <span className="who">{user.email}</span>
-        <button type="button" className="quiet" onClick={logOut}>
-          Log out
-        </button>
-      </header>
+        <div className="account">
+          <span className="avatar" aria-hidden="true">
+            {user.email[0]?.toUpperCase()}
+          </span>
+          <span className="who">{user.email}</span>
+          <button type="button" className="logout" onClick={logOut}>
+            <Icon name="logout" />
+            Log out
+          </button>
+        </div>
+      </aside>
       <main>
-        {view === "wallet" && <WalletPage api={api} user={user} />}
+        {view === "wallet" && <WalletPage api={api} user={user} onOpenSecurity={() => setView("security")} />}
         {view === "security" && <SecurityPage api={api} user={user} onChanged={setUser} />}
         {view === "admin" && <AdminPage api={api} />}
       </main>

@@ -12,7 +12,7 @@ Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScrip
 | In numbers | |
 | --- | --- |
 | Transfers fired at the same moment, money lost or created | 500, **0 centimes** in every run |
-| Tests, run on every push | **192** for the API, against real PostgreSQL and Redis; **41** for the web app |
+| Tests, run on every push | **192** for the API, against real PostgreSQL and Redis; **43** for the web app |
 | OWASP API Security Top 10 (2023) risks reviewed | **10 / 10** |
 | Checks on every push | Ruff, mypy strict, Bandit, pip-audit, pytest; TypeScript, Vitest, npm audit |
 

@@ -163,8 +163,8 @@ input:focus-visible {
 }
 
 /* On the blue, a blue ring would vanish: use saffron there. */
-.bar :focus-visible,
-.balance-tile :focus-visible,
+.sidebar :focus-visible,
+.account-card :focus-visible,
 .login-art :focus-visible {
   outline-color: var(--saffron);
 }
@@ -258,95 +258,235 @@ input:focus-visible {
   font-size: var(--step--1);
 }
 
-/* App shell */
+/* App shell: a sidebar on desktop, a bottom tab bar on phones (see the media query). */
 
-.bar {
+.shell {
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
   display: flex;
-  align-items: center;
-  gap: 1.5rem;
-  padding: 0 clamp(1rem, 4vw, 2.5rem);
-  background: var(--night);
+  flex-direction: column;
+  gap: 2rem;
+  padding: 1.5rem 1rem;
+  background: var(--zellige) left bottom / 56px 56px, var(--night);
   color: #fff;
-  min-height: 3.75rem;
 }
 
 .brand {
   font-family: var(--display);
   font-size: var(--step-1);
   font-weight: 700;
+  padding: 0 0.75rem;
 }
 
-.bar nav {
-  display: flex;
+.nav {
+  display: grid;
   gap: 0.25rem;
-  align-self: stretch;
 }
 
-.tab {
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
   border: none;
-  border-radius: 0;
-  border-bottom: 3px solid transparent;
-  background: none;
-  padding: 0 0.85rem;
+  background: transparent;
   color: #c4cbec;
+  padding: 0.7rem 0.75rem;
+  border-radius: 10px;
+  text-align: left;
 }
 
-.tab:hover:not(:disabled) {
+.nav-item:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.08);
   color: #fff;
 }
 
-.tab[aria-current="page"] {
+.nav-item[aria-current="page"] {
+  background: rgb(255 255 255 / 0.12);
   color: #fff;
-  border-bottom-color: var(--saffron);
   font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--saffron);
+}
+
+.account {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.25rem 0.65rem;
+  padding: 1rem 0.75rem 0;
+  border-top: 1px solid rgb(255 255 255 / 0.15);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--saffron);
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .who {
-  margin-left: auto;
-  color: #c4cbec;
+  color: #dfe5ff;
   font-size: var(--step--1);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.bar .quiet {
+.logout {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  border: none;
+  background: transparent;
+  color: #c4cbec;
+  padding: 0.4rem 0;
+}
+
+.logout:hover:not(:disabled) {
   color: #fff;
+}
+
+.icon {
+  flex: none;
 }
 
 main {
-  padding: clamp(1.25rem, 4vw, 2.5rem);
+  padding: clamp(1.25rem, 3.5vw, 2.5rem);
+  min-width: 0;
 }
 
-/* Wallet */
+.small {
+  font-size: var(--step--1);
+}
 
-.wallet-layout {
+button.link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--majorelle);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Home */
+
+.home {
   display: grid;
-  grid-template-columns: minmax(19rem, 27rem) minmax(0, 1fr);
-  gap: clamp(1.25rem, 3vw, 2.5rem);
+  grid-template-columns: minmax(0, 1fr) minmax(19rem, 22rem);
+  gap: 1.75rem clamp(1.25rem, 3vw, 2.25rem);
   align-items: start;
+  max-width: 78rem;
 }
 
-.balance-panel {
+.greeting {
+  grid-column: 1 / -1;
+}
+
+.greeting h1 {
+  font-size: var(--step-3);
+  margin-bottom: 0.15rem;
+}
+
+.greeting p {
+  color: var(--ink-soft);
+  margin: 0;
+}
+
+.home-main {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+}
+
+.home-main > .muted.small {
+  margin: -1rem 0 0;
+}
+
+.home-side {
   display: grid;
   gap: 1.25rem;
+  position: sticky;
+  top: 1.5rem;
 }
 
-.balance-tile {
+/* The account card: the one bold thing on the page. */
+
+.account-card {
+  position: relative;
   background: var(--zellige) right -14px top -14px / 56px 56px, var(--majorelle);
   color: #fff;
-  border-radius: 16px;
-  padding: 1.5rem 1.75rem 1.4rem;
+  border-radius: 20px;
+  padding: 1.5rem 1.75rem;
+  box-shadow: 0 20px 40px -22px rgb(21 33 102 / 0.75);
 }
 
-.wallet-id {
+.card-top,
+.card-bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.account-card h2 {
+  font-size: var(--step-0);
+  color: #fff;
+  margin: 0;
+}
+
+.chip {
+  font-size: var(--step--1);
+  font-weight: 600;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.16);
+}
+
+.chip.frozen {
+  background: var(--saffron);
+  color: var(--ink);
+}
+
+.card-label {
+  margin: 1.5rem 0 0.35rem;
   color: #dfe5ff;
-  margin-bottom: 0.35rem;
+  font-size: var(--step--1);
 }
 
-.frozen {
-  color: var(--saffron);
+.card-bottom {
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgb(255 255 255 / 0.22);
+  color: #dfe5ff;
+  font-size: var(--step--1);
+}
+
+.card-bottom b {
+  color: #fff;
+  font-size: var(--step-0);
+  letter-spacing: 0.04em;
+  margin-left: 0.25rem;
+}
+
+.card-brand {
+  font-family: var(--display);
   font-weight: 700;
+  color: #fff;
 }
 
 .money-hero {
@@ -372,24 +512,208 @@ main {
 }
 
 .money-inline .cents {
+  opacity: 0.7;
+}
+
+/* Quick actions */
+
+.quick-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.quick {
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  flex: 1;
+  max-width: 8.5rem;
+  border: none;
+  background: transparent;
+  padding: 0.35rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.quick-icon {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+  background: #e5e9fb;
+  color: var(--majorelle);
+}
+
+.quick:hover:not(:disabled) .quick-icon {
+  background: var(--majorelle);
+  color: #fff;
+}
+
+.quick:disabled {
+  cursor: not-allowed;
+}
+
+/* Monthly summary */
+
+.summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.summary-tile {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.35rem 0.6rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+}
+
+.tile-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+}
+
+.summary-tile.in .tile-icon {
+  background: #e1f3ea;
+  color: var(--money-in);
+}
+
+.summary-tile.out .tile-icon {
+  background: #fbe8e6;
+  color: var(--money-out);
+}
+
+.summary-tile.neutral .tile-icon {
+  background: #e5e9fb;
+  color: var(--majorelle);
+}
+
+.tile-label {
+  font-size: var(--step--1);
   color: var(--ink-soft);
 }
 
-.balance-note {
-  margin: 1rem 0 0;
-  padding-top: 0.9rem;
-  border-top: 1px solid rgb(255 255 255 / 0.25);
-  color: #dfe5ff;
-  font-size: var(--step--1);
+.tile-value {
+  grid-column: 1 / -1;
+  font-size: var(--step-1);
+  font-weight: 700;
+  color: var(--night);
 }
 
+/* Activity feed */
+
+.activity,
 .send,
-.ledger-panel {
+.security-card {
   background: var(--surface);
   border: 1px solid var(--rule);
-  border-radius: 12px;
-  padding: 1.35rem clamp(1rem, 2.5vw, 1.75rem);
+  border-radius: 16px;
+  padding: 1.35rem clamp(1rem, 2.5vw, 1.6rem);
 }
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+.day h3 {
+  margin: 1.1rem 0 0.25rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.day ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.movement {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.day li:last-child {
+  border-bottom: none;
+}
+
+.movement-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+}
+
+.movement.in .movement-icon {
+  background: #e1f3ea;
+  color: var(--money-in);
+}
+
+.movement.out .movement-icon {
+  background: #fbe8e6;
+  color: var(--money-out);
+}
+
+.movement.deposit .movement-icon {
+  background: #e5e9fb;
+  color: var(--majorelle);
+}
+
+.movement-text,
+.movement-amounts {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.movement-amounts {
+  text-align: right;
+}
+
+.movement-title {
+  font-weight: 600;
+}
+
+.movement-meta,
+.movement-balance {
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.movement-amount {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.movement.in .movement-amount,
+.movement.deposit .movement-amount {
+  color: var(--money-in);
+}
+
+/* Send money and security cards */
 
 .send {
   display: grid;
@@ -407,12 +731,30 @@ main {
 }
 
 .send .primary {
-  justify-self: start;
-  min-width: 8rem;
+  width: 100%;
 }
 
-.ledger-panel {
-  overflow-x: auto;
+.security-card {
+  display: flex;
+  gap: 0.9rem;
+  align-items: flex-start;
+}
+
+.security-card > .icon {
+  color: var(--saffron-deep);
+}
+
+.security-card.on > .icon {
+  color: var(--money-in);
+}
+
+.security-card h2 {
+  font-size: var(--step-0);
+  margin-bottom: 0.25rem;
+}
+
+.security-card p {
+  margin-bottom: 0.5rem;
 }
 
 table {
@@ -442,27 +784,6 @@ tbody tr:last-child td {
 .num {
   text-align: right;
   white-space: nowrap;
-}
-
-.ledger td.out {
-  color: var(--money-out);
-  font-weight: 600;
-}
-
-.ledger td.in {
-  color: var(--money-in);
-  font-weight: 600;
-}
-
-.ledger td.out .cents,
-.ledger td.in .cents {
-  color: inherit;
-  opacity: 0.75;
-}
-
-.date {
-  white-space: nowrap;
-  color: var(--ink-soft);
 }
 
 /* Security */
@@ -578,7 +899,47 @@ tbody tr:last-child td {
   max-width: 32rem;
 }
 
-/* Small screens: the balance and form first, then the ledger. */
+/* Small screens: a top bar, the bottom tab bar, and one column. */
+
+@media (max-width: 860px) {
+  .home {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.25rem;
+  }
+
+  /* Let the card, actions and feed sit in one column with the send form between them. */
+  .home-main {
+    display: contents;
+  }
+
+  .greeting {
+    order: 0;
+  }
+
+  .account-card {
+    order: 1;
+  }
+
+  .quick-actions {
+    order: 2;
+  }
+
+  .home-side {
+    order: 3;
+    position: static;
+  }
+
+  .summary,
+  .home-main > .muted.small {
+    order: 4;
+  }
+
+  .activity {
+    order: 5;
+  }
+}
 
 @media (max-width: 760px) {
   .login {
@@ -594,57 +955,96 @@ tbody tr:last-child td {
     padding: 1.5rem;
   }
 
-  .wallet-layout {
-    grid-template-columns: 1fr;
+  .shell {
+    display: block;
   }
 
-  .bar {
-    flex-wrap: wrap;
-    gap: 0.25rem 1rem;
-    padding-top: 0.6rem;
+  .sidebar {
+    position: sticky;
+    z-index: 2;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.6rem 1rem;
   }
 
-  .bar nav {
-    order: 3;
-    width: 100%;
-    min-height: 2.75rem;
-    margin-left: -0.85rem;
+  .brand {
+    padding: 0;
+  }
+
+  .nav {
+    position: fixed;
+    z-index: 2;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 0;
+    background: var(--night);
+    padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom));
+  }
+
+  .nav-item {
+    flex-direction: column;
+    gap: 0.2rem;
+    padding: 0.45rem 0.25rem;
+    font-size: 0.75rem;
+    text-align: center;
+  }
+
+  .nav-item[aria-current="page"] {
+    box-shadow: inset 0 3px 0 var(--saffron);
+    border-radius: 0 0 10px 10px;
+  }
+
+  .account {
+    margin: 0 0 0 auto;
+    padding: 0;
+    border: none;
+    display: flex;
+    gap: 0.5rem;
   }
 
   .who {
-    flex: 1;
-    min-width: 0;
-    text-align: right;
-  }
-
-  .bar .quiet {
-    padding: 0.4rem 0;
-  }
-
-  .balance-tile {
-    padding: 1.25rem 1.25rem 1.1rem;
-  }
-
-  .ledger th:first-child,
-  .ledger td.date {
     display: none;
   }
 
-  .ledger {
-    font-size: var(--step--1);
+  .avatar {
+    width: 2rem;
+    height: 2rem;
   }
 
-  .ledger th,
-  .ledger td {
-    padding-right: 0.5rem;
+  .logout {
+    margin: 0;
   }
 
-  .ledger th:last-child,
-  .ledger td:last-child {
-    padding-right: 0;
+  main {
+    padding-bottom: 6rem;
   }
 
-  .ledger-panel,
+  .greeting h1 {
+    font-size: var(--step-2);
+  }
+
+  .account-card {
+    padding: 1.25rem;
+  }
+
+  .summary {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .summary-tile.neutral {
+    display: none;
+  }
+
+  .quick-actions {
+    justify-content: space-around;
+  }
+
+  .activity,
   .send {
     padding: 1rem;
   }

@@ -66,7 +66,7 @@ export function SendMoney({ api, wallet, twoFactorOn, onSent, newKey = () => cry
       <div className="send-row">
         <label>
           To wallet
-          <input inputMode="numeric" value={to} onChange={(e) => edit(setTo)(e.target.value.trim())} />
+          <input id="send-to" inputMode="numeric" value={to} onChange={(e) => edit(setTo)(e.target.value.trim())} />
         </label>
         <label>
           Amount in MAD

@@ -57,6 +57,6 @@ def test_tampered_secret_is_refused(secret: str) -> None:
 def test_setup_link_and_qr_code(secret: str) -> None:
     uri = totp.provisioning_uri(secret, "ali@example.com")
 
-    assert uri.startswith("otpauth://totp/SecureWallet:ali%40example.com?")
+    assert uri.startswith("otpauth://totp/Atlas%20Savings%20%26%20Trust:ali%40example.com?")
     assert f"secret={secret}" in uri
     assert totp.qr_code_svg(uri).startswith("<svg")

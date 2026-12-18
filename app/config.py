@@ -53,7 +53,8 @@ class Settings(BaseSettings):
     # Encrypts users' 2FA secrets in the database (a Fernet key). A stolen copy of the
     # database alone cannot then produce valid codes.
     totp_encryption_key: SecretStr
-    totp_issuer: str = "SecureWallet"
+    # The name authenticator apps show next to the codes: the bank the customer sees.
+    totp_issuer: str = "Atlas Savings & Trust"
     # Transfers of at least this many centimes need a 2FA code (500000 = 5,000.00 MAD).
     large_transfer_amount: int = 500_000
 

@@ -67,7 +67,7 @@ def test_setup_gives_a_secret_and_qr_code_but_does_not_turn_2fa_on(
     assert response.headers["Cache-Control"] == "no-store"
     body = response.json()
     assert len(body["secret"]) == 32
-    assert body["otpauth_uri"].startswith("otpauth://totp/SecureWallet:ali%40example.com?")
+    assert body["otpauth_uri"].startswith("otpauth://totp/Atlas%20Savings%20%26%20Trust:ali%40example.com?")
     assert body["qr_code_svg"].startswith("<svg")
     # Not on until a first code proves the app has the secret.
     assert client.get("/auth/me", headers=ali).json()["two_factor_enabled"] is False

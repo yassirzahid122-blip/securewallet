@@ -69,7 +69,9 @@ A transfer always runs the same way:
 | Table | Holds | Key rule |
 | --- | --- | --- |
 | users | email, password hash, 2FA secret, failed logins, locked until | Password stored only as an Argon2 hash |
-| wallets | owner, currency (MAD), status | One wallet per user and currency |
+| wallets | owner, currency (MAD), type (checking or savings), nickname, status | Up to 5 accounts per user |
+| checks | account, amount, front and back photos, status, reviewer | Approving one writes its deposit to the ledger once, under a row lock |
+| messages | customer, author, text, time | A customer sees only their own conversation with the bank |
 | transfers | from wallet, to wallet, amount, status, created at | Amount is a whole number of centimes, never a float |
 | ledger\_entries | wallet, transfer, amount (+ or −) | Every transfer writes two entries that sum to 0; rows are never edited |
 | idempotency\_keys | key, user, request hash, saved response | Same key + same request returns the first response |
@@ -141,6 +143,18 @@ Done when every push runs the pipeline green and a fresh clone runs with one com
 ### Phase 6 — Optional frontend (week 8+)
 
 - [x] Small React app: login with 2FA, wallet balance, send money, history, admin alerts page
+
+### Phase 7 — Banking features (after Phase 6)
+
+The web app becomes a demo bank, **Atlas Savings & Trust** (an invented name, marked as a demo; the project stays SecureWallet).
+
+- [ ] Several accounts per user (up to 5): checking or savings, each with a nickname; money moves between your own accounts with the same ledger and locks
+- [ ] Mobile check deposit: front and back photos and the amount; the money stays pending until an admin approves the check, and an approval credits it exactly once
+- [ ] Secure messages with the bank: a user writes to the bank, an admin answers
+- [ ] Built-in help (no AI): answers to common questions, and a hand-off to a message when it can't help
+- [ ] Web app: dashboard across all accounts, account pages, Transfer, Deposit a check, Help, Settings (replacing the Security tab, no 2FA card on the home); admin pages for check reviews and messages
+
+Done when tests show: a check is credited once even when two admins approve it at the same moment, nobody can see another user's check photos or messages, a file that isn't a JPEG or PNG is refused, and the ledger still sums to the total deposited.
 
 ## Timeline
 

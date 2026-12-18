@@ -25,6 +25,7 @@ export type HistoryItem = {
   counterparty_wallet_id: number | null;
   created_at: string;
 };
+export type TwoFactorSetup = { secret: string; otpauth_uri: string; qr_code_svg: string };
 export type Alert = {
   id: number;
   created_at: string;
@@ -113,6 +114,12 @@ export class Api {
     });
   }
 
+  startTwoFactor = () => this.request<TwoFactorSetup>("POST", "/auth/2fa/setup");
+  enableTwoFactor = (code: string) =>
+    this.request<void>("POST", "/auth/2fa/enable", { json: { code } });
+  disableTwoFactor = (password: string, code: string) =>
+    this.request<void>("POST", "/auth/2fa/disable", { json: { password, code } });
+
   alerts = (status: "open" | "reviewed") =>
     this.request<Alert[]>("GET", `/admin/alerts?status=${status}`);
   reviewAlert = (id: number, resolution: "confirmed" | "dismissed", freezeWallet: boolean) =>
@@ -122,7 +129,9 @@ export class Api {
 
   private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
     const response = await this.send(method, path, options);
-    if (response.status === 401 && options.auth !== false && this.tokens) {
+    // Only an expired or revoked token is worth a refresh. A 401 for a wrong 2FA code or
+    // password must reach the user as it is: retrying would send the same wrong code twice.
+    if (response.status === 401 && options.auth !== false && this.tokens && (await isTokenError(response))) {
       // The access token expired (15 minutes). Get a new pair and try once more, with
       // the same headers, so a payment keeps its Idempotency-Key.
       if (await this.refresh()) {
@@ -177,4 +186,9 @@ export class Api {
     }
     return body as T;
   }
+}
+
+async function isTokenError(response: Response): Promise<boolean> {
+  const body: unknown = await response.clone().json().catch(() => null);
+  return (body as { error?: { code?: string } } | null)?.error?.code === "invalid_token";
 }

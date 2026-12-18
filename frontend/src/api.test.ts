@@ -115,6 +115,18 @@ describe("Api", () => {
     expect(calls.filter((c) => c.url.endsWith("/auth/refresh"))).toHaveLength(1);
   });
 
+  it("doesn't refresh or retry when a 401 is about a wrong code", async () => {
+    const { api, calls, onSessionEnd } = await loggedInApi(() =>
+      json(401, { error: { code: "invalid_two_factor_code", message: "Invalid code" } }),
+    );
+
+    await expect(api.enableTwoFactor("123456")).rejects.toMatchObject({ code: "invalid_two_factor_code" });
+
+    expect(calls.filter((c) => c.url.endsWith("/auth/2fa/enable"))).toHaveLength(1);
+    expect(calls.some((c) => c.url.endsWith("/auth/refresh"))).toBe(false);
+    expect(onSessionEnd).not.toHaveBeenCalled();
+  });
+
   it("ends the session when the refresh is refused", async () => {
     const { api, onSessionEnd } = await loggedInApi(() =>
       json(401, { error: { code: "invalid_token", message: "Session ended" } }),

@@ -1,0 +1,180 @@
+// The only module that talks to the SecureWallet API.
+//
+// Tokens live in memory only, never in localStorage: a script injected into the page
+// could read localStorage, and a stolen refresh token keeps working for days. The cost
+// is that reloading the page logs you out.
+
+export type Tokens = { access_token: string; refresh_token: string; expires_in: number };
+export type Challenge = { two_factor_required: true; mfa_token: string; expires_in: number };
+export type User = { id: number; email: string; two_factor_enabled: boolean; is_admin: boolean };
+export type Wallet = { id: number; currency: string; status: string; balance: number };
+export type Transfer = {
+  id: number;
+  kind: string;
+  from_wallet_id: number;
+  to_wallet_id: number;
+  amount: number;
+  status: string;
+  created_at: string;
+};
+export type HistoryItem = {
+  entry_id: number;
+  transfer_id: number;
+  kind: "deposit" | "transfer_in" | "transfer_out";
+  amount: number;
+  counterparty_wallet_id: number | null;
+  created_at: string;
+};
+export type Alert = {
+  id: number;
+  created_at: string;
+  rule: string;
+  user_id: number;
+  user_email: string;
+  wallet_id: number;
+  transfer_id: number;
+  details: Record<string, unknown>;
+  reviewed_at: string | null;
+  resolution: string | null;
+};
+
+export class ApiError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+type RequestOptions = {
+  json?: unknown;
+  form?: Record<string, string>;
+  headers?: Record<string, string>;
+  auth?: boolean;
+};
+
+export class Api {
+  private tokens: Tokens | null = null;
+  // One refresh at a time. Each refresh token works once, and sending a spent one is
+  // treated as theft, which ends every session. So if three requests get a 401 at the
+  // same moment, they all wait for the same refresh instead of starting three.
+  private refreshing: Promise<boolean> | null = null;
+
+  constructor(
+    private readonly base = "/api",
+    private readonly onSessionEnd: () => void = () => {},
+    private readonly fetchImpl: typeof fetch = (...args) => fetch(...args),
+  ) {}
+
+  get loggedIn(): boolean {
+    return this.tokens !== null;
+  }
+
+  async login(email: string, password: string): Promise<Tokens | Challenge> {
+    const result = await this.request<Tokens | Challenge>("POST", "/auth/login", {
+      form: { username: email, password },
+      auth: false,
+    });
+    if ("access_token" in result) this.tokens = result;
+    return result;
+  }
+
+  async loginWithCode(mfaToken: string, code: string): Promise<void> {
+    this.tokens = await this.request<Tokens>("POST", "/auth/login/2fa", {
+      json: { mfa_token: mfaToken, code },
+      auth: false,
+    });
+  }
+
+  async logout(): Promise<void> {
+    const refresh = this.tokens?.refresh_token;
+    try {
+      await this.request("POST", "/auth/logout", { json: { refresh_token: refresh } });
+    } finally {
+      this.tokens = null;
+    }
+  }
+
+  me = () => this.request<User>("GET", "/auth/me");
+  wallets = () => this.request<Wallet[]>("GET", "/wallets");
+  createWallet = () => this.request<Wallet>("POST", "/wallets", { json: { currency: "MAD" } });
+  history = (walletId: number) =>
+    this.request<HistoryItem[]>("GET", `/wallets/${walletId}/history?limit=50`);
+
+  /** `key` must stay the same on every retry of one payment: that's what stops a double charge. */
+  transfer(from: number, to: number, amount: number, key: string, code?: string) {
+    const headers: Record<string, string> = { "Idempotency-Key": key };
+    if (code) headers["X-TOTP-Code"] = code;
+    return this.request<Transfer>("POST", "/transfers", {
+      json: { from_wallet_id: from, to_wallet_id: to, amount },
+      headers,
+    });
+  }
+
+  alerts = (status: "open" | "reviewed") =>
+    this.request<Alert[]>("GET", `/admin/alerts?status=${status}`);
+  reviewAlert = (id: number, resolution: "confirmed" | "dismissed", freezeWallet: boolean) =>
+    this.request<unknown>("POST", `/admin/alerts/${id}/review`, {
+      json: { resolution, freeze_wallet: freezeWallet },
+    });
+
+  private async request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+    const response = await this.send(method, path, options);
+    if (response.status === 401 && options.auth !== false && this.tokens) {
+      // The access token expired (15 minutes). Get a new pair and try once more, with
+      // the same headers, so a payment keeps its Idempotency-Key.
+      if (await this.refresh()) {
+        return this.read<T>(await this.send(method, path, options));
+      }
+      this.tokens = null;
+      this.onSessionEnd();
+    }
+    return this.read<T>(response);
+  }
+
+  private send(method: string, path: string, options: RequestOptions): Promise<Response> {
+    const headers: Record<string, string> = { ...options.headers };
+    let body: BodyInit | undefined;
+    if (options.json !== undefined) {
+      headers["Content-Type"] = "application/json";
+      body = JSON.stringify(options.json);
+    } else if (options.form) {
+      body = new URLSearchParams(options.form);
+    }
+    if (options.auth !== false && this.tokens) {
+      headers.Authorization = `Bearer ${this.tokens.access_token}`;
+    }
+    return this.fetchImpl(this.base + path, { method, headers, body });
+  }
+
+  private refresh(): Promise<boolean> {
+    this.refreshing ??= (async () => {
+      const response = await this.send("POST", "/auth/refresh", {
+        json: { refresh_token: this.tokens?.refresh_token },
+        auth: false,
+      });
+      if (!response.ok) return false;
+      this.tokens = (await response.json()) as Tokens;
+      return true;
+    })().finally(() => {
+      this.refreshing = null;
+    });
+    return this.refreshing;
+  }
+
+  private async read<T>(response: Response): Promise<T> {
+    if (response.status === 204) return undefined as T;
+    const body: unknown = await response.json().catch(() => null);
+    if (!response.ok) {
+      const error = (body as { error?: { code: string; message: string } } | null)?.error;
+      throw new ApiError(
+        response.status,
+        error?.code ?? "unexpected_error",
+        error?.message ?? `The server answered ${response.status}`,
+      );
+    }
+    return body as T;
+  }
+}

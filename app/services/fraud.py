@@ -15,7 +15,7 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.models import FraudAlert, Transfer
+from app.models import FraudAlert, Transfer, Wallet
 from app.services import devices
 
 log = logging.getLogger(__name__)
@@ -90,6 +90,11 @@ def _new_device_large(session: Session, user_id: int, transfer: Transfer) -> dic
 
 def check_transfer(session: Session, user_id: int, transfer: Transfer) -> list[FraudAlert]:
     """Run every rule on a committed transfer and save the alerts they raise."""
+    recipient = session.get(Wallet, transfer.to_wallet_id)
+    if recipient is not None and recipient.user_id == user_id:
+        # Money moved between the customer's own accounts never left them: a thief who
+        # got in could only shuffle it around, so there's nothing for the rules to catch.
+        return []
     results = {
         "velocity": _velocity(session, transfer),
         "unusual_amount": _unusual_amount(session, transfer),

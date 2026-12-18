@@ -71,6 +71,20 @@ def test_a_burst_of_transfers_raises_one_alert(
     assert alerts[0]["details"] == {"transfers_last_minute": 6, "limit": 5}
 
 
+def test_moving_money_between_your_own_accounts_raises_nothing(
+    client: TestClient, wallets: tuple[Headers, int, int]
+) -> None:
+    ali, alis, _ = wallets
+    savings = client.post(
+        "/wallets", json={"currency": "MAD", "account_type": "savings"}, headers=ali
+    ).json()["id"]
+
+    for _ in range(8):  # a burst that would raise a velocity alert to someone else
+        _send(client, ali, alis, savings, 100)
+
+    assert _alerts() == []
+
+
 def test_an_amount_far_above_the_usual_raises_an_alert(
     client: TestClient, wallets: tuple[Headers, int, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:

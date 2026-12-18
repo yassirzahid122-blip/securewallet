@@ -33,8 +33,13 @@ def test_demo_users_have_names_and_three_months_of_history(client: TestClient) -
 
     ali = login(client, demo.ALI)
     assert client.get("/auth/me", headers=ali).json()["full_name"] == "Ali Alaoui"
-    [wallet] = client.get("/wallets", headers=ali).json()
+    wallet, savings = client.get("/wallets", headers=ali).json()
+    assert (wallet["account_type"], wallet["nickname"]) == ("checking", "Everyday")
+    assert (savings["account_type"], savings["nickname"]) == ("savings", "Emergency fund")
     assert wallet["balance"] > 0
+    assert savings["balance"] == 3 * 200_000  # three monthly savings
+    [check] = client.get("/checks", headers=ali).json()
+    assert (check["status"], check["amount"]) == ("pending", 125_000)
     history = client.get(f"/wallets/{wallet['id']}/history?limit=100", headers=ali).json()
     assert len(history) > 50  # more than the web app's first page
 
@@ -42,6 +47,7 @@ def test_demo_users_have_names_and_three_months_of_history(client: TestClient) -
     assert all(item["note"] for item in history)
     transfers = [item for item in history if item["kind"] != "deposit"]
     assert {item["counterparty_name"] for item in transfers} <= {
+        "Ali A.",  # his own savings account
         "Sara B.",
         "Youssef A.",
         "Imane I.",
@@ -95,7 +101,7 @@ def test_running_it_twice_changes_nothing(capsys: pytest.CaptureFixture[str]) ->
 
     assert "already exist" in second
     # Same wallets and balances both times.
-    assert first.splitlines()[1:6] == second.splitlines()[1:6]
+    assert first.splitlines()[1:11] == second.splitlines()[1:11]
 
 
 @pytest.mark.usefixtures("production")

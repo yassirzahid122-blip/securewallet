@@ -50,7 +50,10 @@ def _seed_demo() -> int:
             return 1
     print("Demo users created:" if created else "Demo users already exist, nothing changed:")
     for account in accounts:
-        print(f"  {account.email:<24} wallet {account.wallet_id:<6} {_mad(account.balance)}")
+        print(
+            f"  {account.email:<24} {account.account_type:<8} wallet {account.wallet_id:<4}"
+            f" {_mad(account.balance):>14}"
+        )
     print(f"Password for all of them: {demo.DEMO_PASSWORD}")
     print("Swagger: http://localhost:8000/docs > Authorize > log in with one of them.")
     return 0

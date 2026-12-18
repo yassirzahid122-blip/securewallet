@@ -10,15 +10,17 @@ dates: the seed passes `at` to put each payment in the past (see ledger.record_m
 A fixed random seed makes the history the same on every machine.
 """
 
+import io
 import random
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
+from PIL import Image, ImageDraw
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.repositories import users
-from app.services import auth, transfers, wallets
+from app.services import auth, checks, transfers, wallets
 
 # Public on purpose: it's printed and written in the README. That's why seeding is
 # refused in production (see seed below).
@@ -49,6 +51,19 @@ MONTHLY = [
     (YOUSSEF, ALI, 50_000, 10, "Paying back the loan"),
 ]
 
+# Everyone also has a savings account with a goal, and moves money into it every month,
+# the day after payday: (nickname, centimes a month).
+SAVINGS = {
+    ALI: ("Emergency fund", 200_000),
+    SARA: ("Trip to Japan", 150_000),
+    YOUSSEF: ("New laptop", 80_000),
+    IMANE: ("Flat deposit", 250_000),
+    KARIM: ("Wedding", 100_000),
+}
+
+# Ali has one check waiting for the bank's review, so the admin pages have something.
+PENDING_CHECK = (ALI, 125_000)  # 1,250.00 MAD
+
 # The everyday payments between friends: (note, lowest and highest amount in MAD).
 EVERYDAY = [
     ("Dinner at Café Clock", 120, 380),
@@ -76,6 +91,7 @@ class SeedingRefusedError(Exception):
 class DemoAccount:
     email: str
     wallet_id: int
+    account_type: str
     balance: int
 
 
@@ -83,7 +99,7 @@ class DemoAccount:
 class Payment:
     at: datetime
     sender: str | None  # None for a salary, which is a deposit
-    recipient: str
+    recipient: str  # the same as sender: into the sender's own savings account
     amount: int
     note: str
 
@@ -108,16 +124,23 @@ def seed(session: Session, now: datetime | None = None) -> tuple[list[DemoAccoun
         if user is None:
             continue  # an older seed made only some of them
         views = wallets.list_for_user(session, user.id)
-        accounts += [DemoAccount(email, view.wallet.id, view.balance) for view in views]
+        accounts += [
+            DemoAccount(email, view.wallet.id, view.wallet.account_type, view.balance)
+            for view in views
+        ]
     return accounts, created
 
 
 def _create(session: Session, now: datetime) -> None:
-    user_ids, wallet_ids = {}, {}
+    user_ids, wallet_ids, savings_ids = {}, {}, {}
     for email, full_name in PEOPLE.items():
         user = auth.register(session, email, DEMO_PASSWORD, full_name)
         user_ids[email] = user.id
-        wallet_ids[email] = wallets.create(session, user.id, "MAD").wallet.id
+        wallet_ids[email] = wallets.create(
+            session, user.id, "MAD", "checking", "Everyday"
+        ).wallet.id
+        goal, _ = SAVINGS[email]
+        savings_ids[email] = wallets.create(session, user.id, "MAD", "savings", goal).wallet.id
 
     for payment in plan(now):
         if payment.sender is None:
@@ -134,11 +157,42 @@ def _create(session: Session, now: datetime) -> None:
                 session,
                 user_ids[payment.sender],
                 wallet_ids[payment.sender],
-                wallet_ids[payment.recipient],
+                savings_ids[payment.recipient]
+                if payment.recipient == payment.sender
+                else wallet_ids[payment.recipient],
                 payment.amount,
                 note=payment.note,
                 at=payment.at,
             )
+
+    email, amount = PENDING_CHECK
+    checks.deposit(
+        session,
+        user_ids[email],
+        wallet_ids[email],
+        amount,
+        check_photo(PEOPLE[email], amount, "front"),
+        check_photo(PEOPLE[email], amount, "back"),
+        at=now - timedelta(hours=20),
+    )
+
+
+def check_photo(payee: str, amount: int, side: str) -> bytes:
+    """A drawn picture of a check, standing in for a phone photo."""
+    image = Image.new("RGB", (900, 400), (250, 248, 240))
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((10, 10, 889, 389), outline=(60, 80, 140), width=4)
+    if side == "front":
+        draw.text((40, 40), "Bank of the Medina  -  demo check", fill=(60, 80, 140))
+        draw.text((40, 140), f"Pay to the order of  {payee}", fill=(20, 20, 20))
+        draw.text((620, 140), f"MAD {amount // 100:,}.{amount % 100:02d}", fill=(20, 20, 20))
+        draw.line((40, 300, 420, 300), fill=(20, 20, 20), width=2)
+        draw.text((40, 310), "Signature", fill=(90, 90, 90))
+    else:
+        draw.text((40, 40), f"For mobile deposit only - {payee}", fill=(20, 20, 20))
+    out = io.BytesIO()
+    image.save(out, format="PNG")
+    return out.getvalue()
 
 
 def plan(now: datetime) -> list[Payment]:
@@ -155,6 +209,8 @@ def plan(now: datetime) -> list[Payment]:
     for month in range(DAYS // 30):
         for email, salary in SALARIES.items():
             payments.append(Payment(moment(month * 30, 6, 8), None, email, salary, "Salary"))
+        for email, (_, saved) in SAVINGS.items():
+            payments.append(Payment(moment(month * 30 + 1), email, email, saved, "Monthly saving"))
         for sender, recipient, amount, day, note in MONTHLY:
             payments.append(Payment(moment(month * 30 + day), sender, recipient, amount, note))
 

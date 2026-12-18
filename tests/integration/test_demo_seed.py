@@ -1,10 +1,13 @@
 """The demo seed: real data through the services, safe to rerun, never in production."""
 
 from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
+from app import db
 from app.cli import main as cli
 from app.config import get_settings
 from app.services import demo
@@ -25,19 +28,63 @@ def login(client: TestClient, email: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
-def test_demo_users_can_log_in_and_see_their_money(client: TestClient) -> None:
+def test_demo_users_have_names_and_three_months_of_history(client: TestClient) -> None:
     assert cli(["seed-demo"]) == 0
 
     ali = login(client, demo.ALI)
+    assert client.get("/auth/me", headers=ali).json()["full_name"] == "Ali Alaoui"
     [wallet] = client.get("/wallets", headers=ali).json()
-    # 5,000.00 deposited, 120.00 and 300.00 sent, 45.50 received.
-    assert wallet["balance"] == 500_000 - 12_000 + 4_550 - 30_000
-    history = client.get(f"/wallets/{wallet['id']}/history", headers=ali).json()
-    assert len(history) == 4  # the deposit and the three transfers
+    assert wallet["balance"] > 0
+    history = client.get(f"/wallets/{wallet['id']}/history?limit=100", headers=ali).json()
+    assert len(history) > 50  # more than the web app's first page
 
-    sara = login(client, demo.SARA)
-    [wallet] = client.get("/wallets", headers=sara).json()
-    assert wallet["balance"] == 100_000 + 12_000 - 4_550 + 30_000
+    # Each payment has a note, and transfers name the other person.
+    assert all(item["note"] for item in history)
+    transfers = [item for item in history if item["kind"] != "deposit"]
+    assert {item["counterparty_name"] for item in transfers} <= {
+        "Sara B.",
+        "Youssef A.",
+        "Imane I.",
+        "Karim T.",
+    }
+
+    # Spread over the three months, and nothing is dated in the future.
+    dates = [datetime.fromisoformat(item["created_at"]) for item in history]
+    assert max(dates) <= datetime.now(UTC)
+    assert max(dates) - min(dates) > timedelta(days=80)
+
+
+def test_the_ledger_still_balances_after_seeding() -> None:
+    assert cli(["seed-demo"]) == 0
+
+    with db.get_engine().connect() as connection:
+        total = connection.scalar(text("SELECT sum(amount) FROM ledger_entries"))
+        lopsided = connection.scalar(
+            text(
+                "SELECT count(*) FROM (SELECT transfer_id FROM ledger_entries"
+                " GROUP BY transfer_id HAVING sum(amount) <> 0 OR count(*) <> 2) t"
+            )
+        )
+        negative = connection.scalar(
+            text(
+                "SELECT count(*) FROM (SELECT w.id FROM wallets w JOIN ledger_entries e"
+                " ON e.wallet_id = w.id WHERE w.kind = 'user'"
+                " GROUP BY w.id HAVING sum(e.amount) < 0) t"
+            )
+        )
+    assert total == 0
+    assert lopsided == 0
+    assert negative == 0
+
+
+def test_the_plan_is_the_same_every_time_and_all_in_the_past() -> None:
+    now = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
+
+    first, second = demo.plan(now), demo.plan(now)
+
+    assert first == second
+    assert all(now - timedelta(days=demo.DAYS + 1) < p.at < now for p in first)
+    assert [p.at for p in first] == sorted(p.at for p in first)
 
 
 def test_running_it_twice_changes_nothing(capsys: pytest.CaptureFixture[str]) -> None:
@@ -48,7 +95,7 @@ def test_running_it_twice_changes_nothing(capsys: pytest.CaptureFixture[str]) ->
 
     assert "already exist" in second
     # Same wallets and balances both times.
-    assert first.splitlines()[1:3] == second.splitlines()[1:3]
+    assert first.splitlines()[1:6] == second.splitlines()[1:6]
 
 
 @pytest.mark.usefixtures("production")

@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Callable
+from datetime import datetime
 
 from sqlalchemy.orm import Session
 
@@ -38,6 +39,7 @@ def transfer(
     amount: int,
     before_commit: Callable[[Transfer], None] | None = None,
     note: str | None = None,
+    at: datetime | None = None,  # demo seed only, see record_movement
 ) -> Transfer:
     """Move `amount` centimes from one of the user's wallets to another user wallet.
 
@@ -80,6 +82,7 @@ def transfer(
             to_wallet_id=destination.id,
             amount=amount,
             note=note,
+            at=at,
         )
         audit.record(
             session,

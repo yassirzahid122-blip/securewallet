@@ -98,6 +98,8 @@ def deposit(
     wallet_id: int,
     amount: int,
     before_commit: Callable[[Transfer], None] | None = None,
+    note: str | None = None,
+    at: datetime | None = None,  # demo seed only, see record_movement
 ) -> Transfer:
     """Simulated deposit: money arrives from the system wallet (no real bank here).
 
@@ -121,6 +123,8 @@ def deposit(
         from_wallet_id=system_wallet.id,
         to_wallet_id=locked.id,
         amount=amount,
+        note=note,
+        at=at,
     )
     audit.record(
         session,

@@ -21,7 +21,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     make_admin = commands.add_parser("make-admin", help="give a registered user the admin role")
     make_admin.add_argument("email")
-    commands.add_parser("seed-demo", help="create two demo users with money (not in production)")
+    commands.add_parser(
+        "seed-demo", help="create five demo users with three months of history (not in production)"
+    )
     args = parser.parse_args(argv)
 
     if args.command == "seed-demo":
@@ -49,7 +51,7 @@ def _seed_demo() -> int:
     print("Demo users created:" if created else "Demo users already exist, nothing changed:")
     for account in accounts:
         print(f"  {account.email:<24} wallet {account.wallet_id:<6} {_mad(account.balance)}")
-    print(f"Password for both: {demo.DEMO_PASSWORD}")
+    print(f"Password for all of them: {demo.DEMO_PASSWORD}")
     print("Swagger: http://localhost:8000/docs > Authorize > log in with one of them.")
     return 0
 

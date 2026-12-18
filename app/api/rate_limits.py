@@ -44,3 +44,8 @@ def limit_two_factor_login(request: Request) -> None:
 def limit_transfers(user: CurrentUser) -> None:
     """Per user: a stolen token can't drain a wallet with a burst of small transfers."""
     _enforce(f"transfers:{user.id}", get_settings().transfers_per_minute)
+
+
+def limit_recipient_lookups(user: CurrentUser) -> None:
+    """Per user: the name check must not become a way to list every user's name."""
+    _enforce(f"recipient-lookup:{user.id}", get_settings().recipient_lookups_per_minute)

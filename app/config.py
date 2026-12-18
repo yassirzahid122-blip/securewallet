@@ -62,6 +62,9 @@ class Settings(BaseSettings):
     login_attempts_per_minute: int = 10
     registrations_per_minute: int = 10
     transfers_per_minute: int = 30
+    # Checking who owns a wallet number. Low enough that nobody can walk through every
+    # number to collect names, high enough for someone typing a few numbers by hand.
+    recipient_lookups_per_minute: int = 20
     max_failed_logins: int = 5
     lockout_minutes: int = 15
 

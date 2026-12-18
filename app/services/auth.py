@@ -77,10 +77,10 @@ class TwoFactorChallenge:
     expires_in: int
 
 
-def register(session: Session, email: str, password: str) -> User:
+def register(session: Session, email: str, password: str, full_name: str | None = None) -> User:
     if users.get_by_email(session, email) is not None:
         raise EmailAlreadyRegisteredError
-    user = User(email=email, password_hash=hash_password(password))
+    user = User(email=email, password_hash=hash_password(password), full_name=full_name)
     session.add(user)
     try:
         session.flush()  # gives the user its id, for the audit entry
@@ -255,6 +255,16 @@ def change_password(
     users.end_all_sessions(session, user_id, now, "password_change")
     audit.record(session, "password.changed", user_id)
     session.commit()
+
+
+def update_profile(session: Session, user_id: int, full_name: str) -> User:
+    user = session.get(User, user_id, with_for_update=True, populate_existing=True)
+    if user is None:
+        raise LookupError(user_id)
+    user.full_name = full_name
+    audit.record(session, "profile.updated", user_id)
+    session.commit()
+    return user
 
 
 def access_token_seconds() -> int:

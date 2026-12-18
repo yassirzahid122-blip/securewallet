@@ -48,4 +48,15 @@ class HistoryItemOut(BaseModel):
     kind: str
     amount: int = Field(description="Signed centimes: negative when money left the wallet")
     counterparty_wallet_id: int | None
+    counterparty_name: str | None = Field(
+        description='Short name of the other wallet\'s owner ("Sara B."), if they set one'
+    )
     created_at: datetime
+
+
+class RecipientOut(BaseModel):
+    """Who a wallet belongs to, shown before sending money to it."""
+
+    wallet_id: int
+    currency: str
+    name: str | None = Field(description='Short name ("Sara B."), or null if none is set')

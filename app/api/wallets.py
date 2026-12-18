@@ -1,14 +1,16 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.responses import JSONResponse
 
 from app.api.deps import CurrentUser, SessionDep
 from app.api.errors import ApiError
 from app.api.idempotency import IdempotencyKeyHeader, run_idempotent
+from app.api.rate_limits import limit_recipient_lookups
 from app.schemas.wallets import (
     DepositRequest,
     HistoryItemOut,
+    RecipientOut,
     TransferOut,
     WalletCreate,
     WalletOut,
@@ -41,6 +43,22 @@ def create_wallet(body: WalletCreate, user: CurrentUser, session: SessionDep) ->
 @router.get("")
 def list_wallets(user: CurrentUser, session: SessionDep) -> list[WalletOut]:
     return [_out(view) for view in wallets.list_for_user(session, user.id)]
+
+
+@router.get("/{wallet_id}/recipient", dependencies=[Depends(limit_recipient_lookups)])
+def recipient(wallet_id: int, user: CurrentUser, session: SessionDep) -> RecipientOut:
+    """Who this wallet belongs to, to check before sending money ("Sara B.").
+
+    Any logged-in user can ask about any wallet: that is the point. So the answer holds
+    only a short name, and lookups are rate-limited per user.
+    """
+    try:
+        found = wallets.recipient(session, wallet_id)
+    except wallets.RecipientNotFoundError:
+        raise ApiError(
+            status.HTTP_404_NOT_FOUND, "recipient_not_found", "No wallet has this number"
+        ) from None
+    return RecipientOut(wallet_id=found.wallet_id, currency=found.currency, name=found.name)
 
 
 @router.get("/{wallet_id}")

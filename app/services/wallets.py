@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models import Transfer, Wallet
 from app.repositories import wallets
 from app.security import audit
+from app.services import people
 from app.services.ledger import record_movement
 
 
@@ -36,7 +37,19 @@ class HistoryItem:
     kind: str  # "deposit", "transfer_in" or "transfer_out"
     amount: int  # signed centimes
     counterparty_wallet_id: int | None
+    counterparty_name: str | None
     created_at: datetime
+
+
+@dataclass(frozen=True)
+class Recipient:
+    wallet_id: int
+    currency: str
+    name: str | None
+
+
+class RecipientNotFoundError(Exception):
+    """No user wallet has this number (the system wallet doesn't count)."""
 
 
 def create(session: Session, user_id: int, currency: str) -> WalletView:
@@ -124,7 +137,7 @@ def history(
     session: Session, user_id: int, wallet_id: int, limit: int, offset: int
 ) -> list[HistoryItem]:
     wallet = get_owned(session, user_id, wallet_id)
-    items = []
+    rows = []
     for entry_id, transfer_id, amount, kind, from_id, to_id, created_at in wallets.history(
         session, wallet.id, limit, offset
     ):
@@ -134,5 +147,22 @@ def history(
             label, counterparty = "transfer_out", to_id
         else:
             label, counterparty = "transfer_in", from_id
-        items.append(HistoryItem(entry_id, transfer_id, label, amount, counterparty, created_at))
-    return items
+        rows.append((entry_id, transfer_id, label, amount, counterparty, created_at))
+    names = people.names_for_wallets(session, (row[4] for row in rows if row[4] is not None))
+    return [
+        HistoryItem(entry, transfer, label, amount, other, names.get(other) if other else None, at)
+        for entry, transfer, label, amount, other, at in rows
+    ]
+
+
+def recipient(session: Session, wallet_id: int) -> Recipient:
+    """Who a wallet number belongs to, as shown to someone about to pay it.
+
+    Unlike get_owned, this works on anyone's wallet: that's its purpose. It returns only
+    the short name and the currency, never the email, the balance or the status.
+    """
+    wallet = wallets.get(session, wallet_id)
+    if wallet is None or wallet.kind != "user":
+        raise RecipientNotFoundError
+    name = people.names_for_wallets(session, [wallet.id]).get(wallet.id)
+    return Recipient(wallet.id, wallet.currency, name)

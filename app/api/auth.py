@@ -9,6 +9,7 @@ from app.api.rate_limits import limit_login, limit_registration, limit_two_facto
 from app.schemas.auth import (
     ChangePasswordRequest,
     LogoutRequest,
+    ProfileUpdate,
     RefreshRequest,
     RegisterRequest,
     TokenResponse,
@@ -28,7 +29,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 )
 def register(body: RegisterRequest, session: SessionDep) -> UserOut:
     try:
-        user = auth.register(session, body.email, body.password)
+        user = auth.register(session, body.email, body.password, body.full_name)
     except auth.EmailAlreadyRegisteredError:
         raise ApiError(
             status.HTTP_409_CONFLICT, "email_taken", "Email already registered"
@@ -127,3 +128,9 @@ def change_password(body: ChangePasswordRequest, user: CurrentUser, session: Ses
 @router.get("/me")
 def me(user: CurrentUser) -> UserOut:
     return UserOut.model_validate(user)
+
+
+@router.patch("/me")
+def update_me(body: ProfileUpdate, user: CurrentUser, session: SessionDep) -> UserOut:
+    """Set your name. Others see only its short form ("Sara B.") when they pay you."""
+    return UserOut.model_validate(auth.update_profile(session, user.id, body.full_name))

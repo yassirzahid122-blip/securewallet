@@ -23,6 +23,9 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     # Stored lower-case, so "Ali@Mail.com" and "ali@mail.com" are the same account.
     email: Mapped[str] = mapped_column(String(320), unique=True)
+    # Optional. Other users only ever see a short form of it ("Sara B.", see
+    # app/services/people.py) when they check who a wallet belongs to.
+    full_name: Mapped[str | None] = mapped_column(String(80))
     # Only the Argon2 hash is stored, never the password itself.
     password_hash: Mapped[str] = mapped_column(String(255))
     # Only the command line (app/cli.py) can make an admin: no API route sets this.

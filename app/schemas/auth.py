@@ -1,15 +1,25 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, field_validator
 
 # Six digits, as authenticator apps show them.
 TotpCode = Annotated[str, Field(pattern=r"^[0-9]{6}$")]
+
+# A person's name: trimmed, 1 to 80 characters, no control characters (a newline or a
+# NUL byte in a name only ever serves to break a log line or a receipt).
+FullName = Annotated[
+    str,
+    StringConstraints(
+        strip_whitespace=True, min_length=1, max_length=80, pattern=r"^[^\x00-\x1f\x7f]+$"
+    ),
+]
 
 
 class RegisterRequest(BaseModel):
     email: EmailStr
     # Long passwords beat complex short ones; 128 caps the work Argon2 does per request.
     password: str = Field(min_length=12, max_length=128)
+    full_name: FullName | None = None
 
     @field_validator("email")
     @classmethod
@@ -22,10 +32,15 @@ class UserOut(BaseModel):
 
     id: int
     email: str
+    full_name: str | None
     two_factor_enabled: bool
     # Lets a frontend show the admin page. It reveals nothing new: the user can already
     # call /admin routes and see the 403. The routes themselves still check the role.
     is_admin: bool
+
+
+class ProfileUpdate(BaseModel):
+    full_name: FullName
 
 
 class TokenResponse(BaseModel):

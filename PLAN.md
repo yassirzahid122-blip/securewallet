@@ -134,7 +134,7 @@ Done when every push runs the pipeline green and a fresh clone runs with one com
 
 ### Phase 5 — Documentation (week 7)
 
-- [ ] README: what it does, architecture, how to run, API examples, test and load-test results
+- [x] README: what it does, architecture, how to run, API examples, test and load-test results
 - [x] Short design notes: why double-entry, why idempotency keys, how locks avoid deadlocks
 - [x] Seed script with demo users so a recruiter can try it in 2 minutes
 

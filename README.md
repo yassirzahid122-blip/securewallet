@@ -9,6 +9,18 @@ service needs.
 **Stack:** Python 3.12, FastAPI, PostgreSQL 17, SQLAlchemy 2, Alembic, Redis, pytest with
 Testcontainers, k6, Docker Compose, GitHub Actions.
 
+| In numbers | |
+| --- | --- |
+| Transfers fired at the same moment, money lost or created | 500, **0 centimes** in every run |
+| Tests, run on every push against real PostgreSQL and Redis | **192** (75 unit, 117 integration) |
+| OWASP API Security Top 10 (2023) risks reviewed | **10 / 10** |
+| Checks on every push | Ruff, mypy strict, Bandit, pip-audit, pytest |
+
+**Contents:** [What it does](#what-it-does) · [Run it](#run-it) ·
+[Try it in two minutes](#try-it-in-two-minutes) · [Architecture](#architecture) ·
+[API examples](#api-examples) · [How it's tested](#how-its-tested) ·
+[Design notes](docs/design-notes.md)
+
 ## What it does
 
 - **Double-entry ledger.** Balances are never stored: they're computed from ledger rows.
@@ -45,9 +57,37 @@ docker compose up
 The API is at http://localhost:8000, and the interactive Swagger page at
 http://localhost:8000/docs.
 
+## Try it in two minutes
+
+In a second terminal, create two demo users with some money and a short history:
+
+```powershell
+docker compose exec api python -m app.cli seed-demo
+```
+
+```text
+Demo users created:
+  demo-ali@example.com     wallet 860    4,625.50 MAD
+  demo-sara@example.com    wallet 861    1,374.50 MAD
+Password for both: demo-password-123
+```
+
+Your wallet numbers will differ. Then, in [Swagger](http://localhost:8000/docs):
+
+1. Click **Authorize**, enter `demo-ali@example.com` and `demo-password-123`, then
+   **Authorize** again.
+2. `GET /wallets` shows Ali's wallet and balance, in centimes (`462550`); `GET /wallets/{wallet_id}/history`
+   shows a deposit and three transfers.
+3. `POST /transfers` with an `Idempotency-Key` (any UUID) sends money to Sara's wallet.
+   Send it again with the same key: same answer, no second payment.
+4. Try Sara's wallet id in `GET /wallets/{wallet_id}`: 404, because it isn't Ali's.
+
+The seed refuses to run when `APP_ENV=production`, since the demo password is public.
+Running it twice changes nothing.
+
 ![The Swagger page listing all endpoints](docs/images/swagger.png)
 
-## Two-minute demo
+## Scripted walkthrough
 
 With the stack running, this script creates two fresh users, Ali and Sara, and walks
 through the main features (it needs [uv](https://docs.astral.sh/uv/)):
@@ -90,20 +130,141 @@ Final balances (computed from the ledger):
    total, same as the deposit                                   10,000.00 MAD
 ```
 
-## How it's checked
+## Architecture
+
+```mermaid
+flowchart LR
+    client[Client or Swagger] --> mw
+    subgraph api[FastAPI app]
+        mw[Middleware<br/>request id, JSON logs,<br/>security headers] --> routes[Routers<br/>app/api]
+        routes --> deps[Dependencies<br/>JWT user, rate limits,<br/>Idempotency-Key]
+        routes --> services[Services<br/>app/services]
+        services --> repos[Repositories<br/>app/repositories]
+    end
+    deps --> redis[(Redis<br/>rate-limit counters)]
+    repos --> pg[(PostgreSQL<br/>ledger, users, audit log)]
+```
+
+- **Routers** handle HTTP only: validate the body, check the caller, return a status.
+- **Services** hold the rules (a transfer, a login, a fraud check) and own the database
+  transaction, so each operation commits or rolls back as a whole.
+- **Repositories** are the queries: locking wallets, summing the ledger.
+- **PostgreSQL is the source of truth.** Triggers keep the ledger and audit log
+  insert-only, and constraints refuse bad amounts. Redis only holds rate-limit counters;
+  if it goes down, requests still go through and the lockout in PostgreSQL still works.
+
+```text
+app/
+  api/            routers, auth dependencies, idempotency, errors, security headers
+  services/       transfers, ledger, wallets, auth, two_factor, fraud, admin, demo
+  repositories/   wallet locks and balances, user queries
+  models/         SQLAlchemy tables
+  security/       Argon2 passwords, JWTs, TOTP, audit log, rate limits, client IP
+  cli.py          make-admin and seed-demo, kept off the HTTP API on purpose
+migrations/       Alembic, including the insert-only triggers
+tests/unit        no database
+tests/integration real PostgreSQL 17 and Redis 8 in Testcontainers
+tests/load        the k6 script
+```
+
+**Data model:** `users` own `wallets` (one per currency). A `transfers` row records a
+movement and has exactly two `ledger_entries` that sum to 0. Around them:
+`idempotency_keys`, `refresh_tokens`, `audit_log`, `user_devices` and `fraud_alerts`.
+Why it's built this way is in the [design notes](docs/design-notes.md).
+
+## API examples
+
+Real requests and responses from the running stack, with `curl` (on Windows PowerShell,
+type `curl.exe`). Amounts are integer centimes: `12550` is 125.50 MAD.
+
+**Register and log in.** Login is a form post, as OAuth2 expects:
+
+```bash
+curl -X POST localhost:8000/auth/register -H "Content-Type: application/json" \
+  -d '{"email": "you@example.com", "password": "a-long-password-123"}'
+# 201 {"id":863,"email":"you@example.com","two_factor_enabled":false}
+
+curl -X POST localhost:8000/auth/login -d "username=you@example.com&password=a-long-password-123"
+# 200 {"access_token":"eyJhbGciOi...","refresh_token":"UFs0rgCum3...","token_type":"bearer","expires_in":900}
+```
+
+**Open a wallet and add money.** Deposits are simulated; money arrives from a system
+wallet. Every money request needs an `Idempotency-Key`:
+
+```bash
+curl -X POST localhost:8000/wallets -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" -d '{"currency": "MAD"}'
+# 201 {"id":862,"currency":"MAD","status":"active","balance":0}
+
+curl -X POST localhost:8000/wallets/862/deposits -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: 6f1c2a9e-0d4b-4c51-9a57-3e8d2f7b1c40" \
+  -H "Content-Type: application/json" -d '{"amount": 50000}'
+# 201 {"id":8350,"kind":"deposit","from_wallet_id":1,"to_wallet_id":862,"amount":50000,"status":"completed",...}
+```
+
+**Send money.** Sending the same request again with the same key returns this same
+answer and moves nothing:
+
+```bash
+curl -X POST localhost:8000/transfers -H "Authorization: Bearer $TOKEN" \
+  -H "Idempotency-Key: 0b7e4d1a-8c3f-4e2b-a6d9-5f1e2c3b4a70" \
+  -H "Content-Type: application/json" \
+  -d '{"from_wallet_id": 862, "to_wallet_id": 861, "amount": 12550}'
+# 201 {"id":8351,"kind":"transfer","from_wallet_id":862,"to_wallet_id":861,"amount":12550,"status":"completed",...}
+```
+
+**Balance and history**, both computed from the ledger:
+
+```bash
+curl localhost:8000/wallets/862 -H "Authorization: Bearer $TOKEN"
+# 200 {"id":862,"currency":"MAD","status":"active","balance":37450}
+
+curl localhost:8000/wallets/862/history -H "Authorization: Bearer $TOKEN"
+# 200 [{"entry_id":16701,"transfer_id":8351,"kind":"transfer_out","amount":-12550,"counterparty_wallet_id":861,...},
+#      {"entry_id":16700,"transfer_id":8350,"kind":"deposit","amount":50000,"counterparty_wallet_id":null,...}]
+```
+
+**Errors** all have the same shape, with an id to find the request in the logs:
+
+```json
+{"error": {"code": "insufficient_funds", "message": "Insufficient funds",
+           "request_id": "1b78bd1f91eb46d1a08e79e690a34fa8"}}
+```
+
+Two-factor login, refresh, logout and the admin routes are described in Swagger.
+
+## How it's tested
 
 Every push runs the [CI pipeline](.github/workflows/ci.yml): Ruff (style and security
-rules), mypy in strict mode, Bandit, pip-audit on the locked dependencies, and the
-189 tests against a real PostgreSQL and Redis started by Testcontainers.
+rules), mypy in strict mode, Bandit, pip-audit on the locked dependencies, and the tests.
 
 ```powershell
 uv run pytest
 ```
 
-- **Load test:** 500 transfers fired at the same moment with k6, with 0 balance errors
-  in every run, up to 117 transfers/s. See [docs/load-test-results.md](docs/load-test-results.md).
-- **Security review:** the OWASP API Security Top 10 (2023), risk by risk, in
-  [docs/owasp-review.md](docs/owasp-review.md).
-- **Deployment:** the production image (`Dockerfile`) is small and runs as a non-root
-  user. A guide to hosting it for free is in [docs/deploy.md](docs/deploy.md); it isn't
-  deployed right now.
+| Tests | What they prove |
+| --- | --- |
+| 75 unit tests | Ledger entries, amount validation, password hashing, JWTs, TOTP, client IP, security headers, settings |
+| 117 integration tests, real PostgreSQL and Redis | Transfers, idempotency, ownership (404 on others' wallets), 2FA, sessions and token reuse, lockout, rate limits, audit log, fraud alerts, admin routes, demo seed |
+| Concurrency tests | 200 transfers at once from one wallet never overdraw; 200 opposite transfers never deadlock; one key sent 20 times at once pays once |
+| Property test | Random deposits and transfers: the ledger always sums to what was deposited |
+
+**Load test** ([k6 script](tests/load/transfers.js)): 500 transfers between 50 wallets
+fired at the same moment, plus retries, on a laptop. Full results in
+[docs/load-test-results.md](docs/load-test-results.md).
+
+| Run | Transfers/s | p95 latency | Balance errors |
+| --- | ---: | ---: | ---: |
+| Phase 2: ledger, locks and idempotency, 4 workers (best of 3) | 117 | 4.51 s | **0** |
+| Phase 3: plus audit log, rate limits and fraud rules (3 runs) | 77–85 | 6.46–6.76 s | **0** |
+
+The latency is high on purpose: 500 transfers arrive in the same instant and many
+touch the same wallets, so they wait in line for the row locks. The point of the test
+is that money stays exact under that pressure.
+
+**Security:** the OWASP API Security Top 10 (2023), risk by risk, with the tests that
+cover each, in [docs/owasp-review.md](docs/owasp-review.md).
+
+**Deployment:** the production image (`Dockerfile`) is small and runs as a non-root
+user. A guide to hosting it for free is in [docs/deploy.md](docs/deploy.md); it isn't
+deployed right now.

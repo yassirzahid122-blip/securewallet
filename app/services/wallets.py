@@ -62,6 +62,7 @@ def create(
     currency: str,
     account_type: str = "checking",
     nickname: str | None = None,
+    at: datetime | None = None,  # demo seed only, like ledger.record_movement
 ) -> WalletView:
     # Lock the user's row first: two "open an account" requests at the same moment would
     # otherwise both count 4 accounts and both open a 5th and 6th. With the lock, the
@@ -73,6 +74,8 @@ def create(
     wallet = Wallet(
         user_id=user_id, currency=currency, account_type=account_type, nickname=nickname
     )
+    if at is not None:
+        wallet.created_at = at
     session.add(wallet)
     session.flush()  # gives the wallet its id and created_at, for the audit entry
     audit.record(

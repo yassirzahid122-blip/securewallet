@@ -15,7 +15,7 @@ import random
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
@@ -136,11 +136,16 @@ def _create(session: Session, now: datetime) -> None:
     for email, full_name in PEOPLE.items():
         user = auth.register(session, email, DEMO_PASSWORD, full_name)
         user_ids[email] = user.id
+        # Opened before the first demo payment, so "Opened" on the account page matches
+        # its three months of history.
+        opened = now - timedelta(days=DAYS + 1)
         wallet_ids[email] = wallets.create(
-            session, user.id, "MAD", "checking", "Everyday"
+            session, user.id, "MAD", "checking", "Everyday", at=opened
         ).wallet.id
         goal, _ = SAVINGS[email]
-        savings_ids[email] = wallets.create(session, user.id, "MAD", "savings", goal).wallet.id
+        savings_ids[email] = wallets.create(
+            session, user.id, "MAD", "savings", goal, at=opened
+        ).wallet.id
 
     for payment in plan(now):
         if payment.sender is None:
@@ -181,15 +186,18 @@ def check_photo(payee: str, amount: int, side: str) -> bytes:
     """A drawn picture of a check, standing in for a phone photo."""
     image = Image.new("RGB", (900, 400), (250, 248, 240))
     draw = ImageDraw.Draw(image)
-    draw.rectangle((10, 10, 889, 389), outline=(60, 80, 140), width=4)
+    small, large = ImageFont.load_default(size=22), ImageFont.load_default(size=34)
+    ink, blue = (20, 20, 20), (60, 80, 140)
+    draw.rectangle((10, 10, 889, 389), outline=blue, width=4)
     if side == "front":
-        draw.text((40, 40), "Bank of the Medina  -  demo check", fill=(60, 80, 140))
-        draw.text((40, 140), f"Pay to the order of  {payee}", fill=(20, 20, 20))
-        draw.text((620, 140), f"MAD {amount // 100:,}.{amount % 100:02d}", fill=(20, 20, 20))
-        draw.line((40, 300, 420, 300), fill=(20, 20, 20), width=2)
-        draw.text((40, 310), "Signature", fill=(90, 90, 90))
+        draw.text((40, 36), "Bank of the Medina (demo check, no real bank)", fill=blue, font=small)
+        draw.text((40, 130), f"Pay to the order of  {payee}", fill=ink, font=large)
+        draw.text((40, 200), f"MAD {amount // 100:,}.{amount % 100:02d}", fill=ink, font=large)
+        draw.line((480, 320, 860, 320), fill=ink, width=2)
+        draw.text((480, 330), "Signature", fill=(90, 90, 90), font=small)
     else:
-        draw.text((40, 40), f"For mobile deposit only - {payee}", fill=(20, 20, 20))
+        draw.text((40, 40), "For mobile deposit only", fill=ink, font=large)
+        draw.text((40, 100), payee, fill=ink, font=large)
     out = io.BytesIO()
     image.save(out, format="PNG")
     return out.getvalue()

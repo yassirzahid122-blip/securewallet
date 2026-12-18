@@ -38,6 +38,9 @@ def test_demo_users_have_names_and_three_months_of_history(client: TestClient) -
     assert (savings["account_type"], savings["nickname"]) == ("savings", "Emergency fund")
     assert wallet["balance"] > 0
     assert savings["balance"] == 3 * 200_000  # three monthly savings
+    # Opened before its history starts, not on the day the seed ran.
+    opened = datetime.fromisoformat(wallet["created_at"])
+    assert opened < datetime.now(UTC) - timedelta(days=demo.DAYS)
     [check] = client.get("/checks", headers=ali).json()
     assert (check["status"], check["amount"]) == ("pending", 125_000)
     history = client.get(f"/wallets/{wallet['id']}/history?limit=100", headers=ali).json()

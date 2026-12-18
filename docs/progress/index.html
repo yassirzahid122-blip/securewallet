@@ -107,12 +107,12 @@ footer{color:var(--soft);font-size:14px}
   <div>
    <h1>SecureWallet progress</h1>
    <p class="meta">Python wallet and payments API · updated Dec 18, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
-   <p class="verdict">Phase 5 is done: the README explains the project in a minute, design notes cover the three key decisions, and one command gives a visitor two demo users to try in Swagger.</p>
+   <p class="verdict">Phase 6 is done, and with it every phase in the plan: a small React app logs in with 2FA, shows the balance next to the ledger it comes from, sends money without double charges, and lets an admin review fraud alerts.</p>
    <div class="figs">
-    <div><b>6 of 7</b><span>phases done</span></div>
-    <div><b>192</b><span>tests passing</span></div>
+    <div><b>7 of 7</b><span>phases done</span></div>
+    <div><b>229</b><span>tests passing</span></div>
     <div><b>0</b><span>centimes lost under load</span></div>
-    <div><b>38</b><span>commits pushed</span></div>
+    <div><b>44</b><span>commits pushed</span></div>
    </div>
   </div>
 
@@ -132,6 +132,40 @@ footer{color:var(--soft);font-size:14px}
 
 <main class="band" style="padding-top:0">
  <div class="wrap">
+
+ <section class="panel" id="phase-6">
+  <div class="head">
+   <h2>Phase 6 · Web app</h2>
+   <span class="tag">Done Dec 18, 2026</span>
+  </div>
+  <p><b>Done when</b> PLAN.md names the five screens and no separate check, so each one was used in the browser against the real API, with tests and green CI. <b>Result:</b> all five worked by hand (below), 37 frontend tests and 192 API tests pass, and CI run <a href="https://github.com/yassirzahid122-blip/securewallet/actions/runs/50285340312">50285340312</a> is green with a new frontend job.</p>
+
+  <h3>What was built</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-6"></tbody></table></div>
+
+  <h3>Used by hand, in the browser</h3>
+  <p>Vite dev server on port 5173, talking to the Docker API.</p>
+  <div class="tbl"><table class="stack"><thead><tr><th>Step</th><th>What happened</th></tr></thead><tbody id="live-6"></tbody></table></div>
+
+  <div class="cols">
+   <div>
+    <h3>Checks that passed</h3>
+    <ul class="checks" id="checks-6"></ul>
+   </div>
+   <div>
+    <h3>Try it yourself</h3>
+    <div class="copy"><span style="color:var(--soft);font-size:14px">With the API running</span><button class="cp" data-for="cmd6" type="button">Copy</button></div>
+<pre id="cmd6">npm --prefix frontend install
+npm --prefix frontend run dev</pre>
+    <p style="margin-top:12px;font-size:15px;color:var(--soft)">Open <code>http://localhost:5173</code> and log in as <code>demo-ali@example.com</code> with <code>demo-password-123</code>. Send 75.25 MAD to Sara's wallet and watch the new ledger row and the running balance. Type 5000 in the amount to see the 2FA rule appear.</p>
+    <h3>Things to know</h3>
+    <ul class="notes" id="notes-6"></ul>
+   </div>
+  </div>
+
+  <h3>Be ready to explain</h3>
+  <dl id="explain-6"></dl>
+ </section>
 
  <section class="panel" id="phase-5">
   <div class="head">
@@ -415,11 +449,133 @@ uv run pytest</pre>
 const repo='https://github.com/yassirzahid122-blip/securewallet/commit/';
 const phases=[
  ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","done"],["3","Security","done"],
- ["4","Delivery","done"],["5","Documentation","done"],["6","Frontend (optional)","next"]];
+ ["4","Delivery","done"],["5","Documentation","done"],["6","Frontend (optional)","done"]];
 document.getElementById('track').innerHTML=phases.map(([n,t,s])=>
  `<a href="${s==='done'?'#phase-'+n:'#track'}" class="${s}"><span class="n">Phase ${n}</span><span class="t">${t}</span><span class="s">${s==='done'?'Done':s==='next'?'Up next':'Not started'}</span><div class="bar"></div></a>`).join('');
 
 const data={
+ "6":{
+ "tasks": [
+  [
+   "is_admin on /auth/me",
+   "One field so the app knows whether to show the alerts page. The admin routes still check the role and the 2FA login themselves.",
+   "718740e"
+  ],
+  [
+   "Setup, API client, money parsing",
+   "Vite, React 19, strict TypeScript, Vitest. The API client keeps tokens in memory, refreshes once on a 401 and retries with the same headers. Amounts are parsed as text into centimes.",
+   "ba14475"
+  ],
+  [
+   "Screens",
+   "Login with the 2FA code step; the balance with \"not stored anywhere\" under it; send money; the ledger with out, in and running balance; fraud alerts with Dismiss and Confirm and freeze. Works at phone width.",
+   "ffeab81"
+  ],
+  [
+   "Admin page tests",
+   "The alert reasons, the decision sent, and the message for an admin who logged in without 2FA.",
+   "0fc2e70"
+  ],
+  [
+   "CI and README",
+   "A frontend job: <code>npm ci --ignore-scripts</code>, type check, tests, build, <code>npm audit</code>. Actions still pinned by commit. README section with a screenshot.",
+   "fba7636"
+  ]
+ ],
+ "live": [
+  [
+   "Log in as the demo user",
+   "Wallet 860, 4,625.50 MAD, \"added up from your 4 ledger rows\""
+  ],
+  [
+   "Send 75.25 MAD to wallet 861",
+   "\"Sent 75.25 MAD to wallet 861.\" Balance 4,550.25, new ledger row on top"
+  ],
+  [
+   "Running balance down the ledger",
+   "4,550.25, 4,625.50, 4,925.50, 4,880.00, 5,000.00: matches every movement"
+  ],
+  [
+   "Log in as a local test admin with 2FA on",
+   "Password step, then the code step, then a \"Fraud alerts\" tab"
+  ],
+  [
+   "Open the alerts",
+   "Each one says why: \"6 transfers in a minute (limit 5)\", \"6,000.00 MAD, against a usual 50.00 MAD\""
+  ],
+  [
+   "Dismiss an old alert",
+   "It moved to Reviewed as \"Dismissed\""
+  ],
+  [
+   "Phone width (375 px)",
+   "No sideways scroll; the ledger fits after one fix"
+  ]
+ ],
+ "checks": [
+  [
+   "npm test (Vitest)",
+   "37 passed: money parsing, the API client, login, the send form, the ledger, the admin page"
+  ],
+  [
+   "npm run typecheck and build",
+   "Strict TypeScript clean; production bundle 73 kB gzipped"
+  ],
+  [
+   "npm audit",
+   "0 vulnerabilities"
+  ],
+  [
+   "CI on GitHub",
+   "All three jobs green; the frontend job took 20 s"
+  ],
+  [
+   "uv run pytest (API)",
+   "192 passed, with the is_admin change"
+  ],
+  [
+   "Browser console",
+   "One 404 for a missing favicon, now fixed; no other errors"
+  ]
+ ],
+ "notes": [
+  "Reloading the page logs you out: tokens are kept in memory on purpose (see below).",
+  "There's no screen to turn on 2FA yet. Use <code>/auth/2fa/setup</code> and <code>/auth/2fa/enable</code> in Swagger; the app then asks for a code on large transfers and at login.",
+  "The app runs with the Vite dev server. It isn't in Docker Compose or the production image, since nothing is hosted.",
+  "To check the admin page, I made a local test admin, <code>admin-ui@example.com</code>, with 2FA on, and its secret is only in a scratch file. Six 1.00 MAD transfers by the demo user raised an alert for it. All of this is in the dev database only.",
+  "I didn't confirm-and-freeze in the browser, so the demo wallet stays usable. That button is covered by a test."
+ ],
+ "explain": [
+  [
+   "Why keep tokens in memory and not localStorage?",
+   "Any script running on the page can read localStorage, so one XSS bug would leak a refresh token that works for 7 days. In memory, the tokens disappear when the tab closes. The cleaner fix, an httpOnly cookie, needs CSRF protection on the API, which is more work than a demo needs."
+  ],
+  [
+   "What goes wrong if two requests refresh at the same time?",
+   "Both send the same refresh token. The first rotates it, the second looks like a stolen copy, and the API ends every session. So the client keeps one refresh promise and every request waits for it."
+  ],
+  [
+   "How does the app avoid a double charge?",
+   "It creates one Idempotency-Key per payment and keeps it until the payment succeeds or the form changes. Pressing Send again after a timeout sends the same key, and the API replays the first answer."
+  ],
+  [
+   "Why parse amounts as text?",
+   "Floats can't hold most decimals exactly: 0.29 × 100 isn't 29 in floating point. Splitting the text into dirhams and centimes and adding integers gives the exact value, the same rule as the API."
+  ],
+  [
+   "How is the running balance computed?",
+   "History comes newest first, so start from the current balance and subtract each row's amount going down. It needs only the rows shown, not the whole history."
+  ],
+  [
+   "Why a dev-server proxy?",
+   "The browser only talks to localhost:5173, which forwards <code>/api</code> to the API. It's one origin, so the API needs no CORS rules that could be set too loosely."
+  ],
+  [
+   "Why <code>npm ci --ignore-scripts</code> in CI?",
+   "<code>npm ci</code> installs exactly the lockfile. <code>--ignore-scripts</code> stops packages from running their own install scripts, a common way for a compromised package to attack a build machine."
+  ]
+ ]
+},
  "5":{
  "tasks": [
   [
@@ -1020,6 +1176,7 @@ for(const [n,d] of Object.entries(data)){
  document.getElementById('notes-'+n).innerHTML=d.notes.map(x=>`<li>${x}</li>`).join('');
  document.getElementById('explain-'+n).innerHTML=d.explain.map(([q,a])=>`<dt>${q}</dt><dd>${a}</dd>`).join('');
 }
+document.getElementById('live-6').innerHTML=data["6"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-5').innerHTML=data["5"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-4').innerHTML=data["4"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-3').innerHTML=data["3"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');

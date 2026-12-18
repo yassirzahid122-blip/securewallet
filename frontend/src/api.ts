@@ -6,7 +6,13 @@
 
 export type Tokens = { access_token: string; refresh_token: string; expires_in: number };
 export type Challenge = { two_factor_required: true; mfa_token: string; expires_in: number };
-export type User = { id: number; email: string; two_factor_enabled: boolean; is_admin: boolean };
+export type User = {
+  id: number;
+  email: string;
+  full_name: string | null;
+  two_factor_enabled: boolean;
+  is_admin: boolean;
+};
 export type Wallet = { id: number; currency: string; status: string; balance: number };
 export type Transfer = {
   id: number;
@@ -14,6 +20,7 @@ export type Transfer = {
   from_wallet_id: number;
   to_wallet_id: number;
   amount: number;
+  note: string | null;
   status: string;
   created_at: string;
 };
@@ -23,8 +30,14 @@ export type HistoryItem = {
   kind: "deposit" | "transfer_in" | "transfer_out";
   amount: number;
   counterparty_wallet_id: number | null;
+  /** The other person's short name ("Sara B."), if they set one. */
+  counterparty_name: string | null;
+  note: string | null;
   created_at: string;
 };
+/** Who a wallet number belongs to, checked before paying it. */
+export type Recipient = { wallet_id: number; currency: string; name: string | null };
+export type Activity = { action: string; created_at: string; ip: string | null; user_agent: string | null };
 export type TwoFactorSetup = { secret: string; otpauth_uri: string; qr_code_svg: string };
 export type Alert = {
   id: number;
@@ -38,6 +51,9 @@ export type Alert = {
   reviewed_at: string | null;
   resolution: string | null;
 };
+
+/** The most history the API gives in one page. The home screen loads one page. */
+export const HISTORY_LIMIT = 100;
 
 export class ApiError extends Error {
   constructor(
@@ -102,14 +118,18 @@ export class Api {
   wallets = () => this.request<Wallet[]>("GET", "/wallets");
   createWallet = () => this.request<Wallet>("POST", "/wallets", { json: { currency: "MAD" } });
   history = (walletId: number) =>
-    this.request<HistoryItem[]>("GET", `/wallets/${walletId}/history?limit=50`);
+    this.request<HistoryItem[]>("GET", `/wallets/${walletId}/history?limit=${HISTORY_LIMIT}`);
+  recipient = (walletId: number) => this.request<Recipient>("GET", `/wallets/${walletId}/recipient`);
+  updateName = (fullName: string) =>
+    this.request<User>("PATCH", "/auth/me", { json: { full_name: fullName } });
+  activity = () => this.request<Activity[]>("GET", "/auth/activity?limit=10");
 
   /** `key` must stay the same on every retry of one payment: that's what stops a double charge. */
-  transfer(from: number, to: number, amount: number, key: string, code?: string) {
+  transfer(from: number, to: number, amount: number, key: string, code?: string, note?: string) {
     const headers: Record<string, string> = { "Idempotency-Key": key };
     if (code) headers["X-TOTP-Code"] = code;
     return this.request<Transfer>("POST", "/transfers", {
-      json: { from_wallet_id: from, to_wallet_id: to, amount },
+      json: { from_wallet_id: from, to_wallet_id: to, amount, note: note?.trim() || null },
       headers,
     });
   }

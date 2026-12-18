@@ -1,7 +1,10 @@
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
-import { type Api, ApiError, type TwoFactorSetup, type User } from "./api";
+import { type Activity, type Api, ApiError, type TwoFactorSetup, type User } from "./api";
+import { describeAction, describeDevice } from "./devices";
 import { Icon, type IconName } from "./Icon";
+import { shortName } from "./names";
+import { useToast } from "./ui";
 
 type Props = {
   api: Api;
@@ -10,7 +13,7 @@ type Props = {
   onPasswordChanged: () => void;
 };
 
-type Panel = "two-factor" | "password" | null;
+type Panel = "name" | "two-factor" | "password" | null;
 
 const MIN_PASSWORD = 12;
 
@@ -46,6 +49,11 @@ export function SecurityPage({ api, user, onChanged, onPasswordChanged }: Props)
     setSetup(null);
   }
 
+  function toggleName() {
+    setOpen(open === "name" ? null : "name");
+    setSetup(null);
+  }
+
   return (
     <div className="security">
       <header className="greeting">
@@ -73,6 +81,30 @@ export function SecurityPage({ api, user, onChanged, onPasswordChanged }: Props)
       </section>
 
       <section className="settings" aria-label="Login settings">
+        <SettingRow
+          icon="user"
+          title="Name"
+          detail={
+            user.full_name
+              ? `People who pay you see "${shortName(user.full_name)}"`
+              : "Add one so people can check it's you before they pay"
+          }
+          state={user.full_name ? "Set" : "Not set"}
+          tone={user.full_name ? "good" : "warn"}
+          action={open === "name" ? "Close" : user.full_name ? "Edit" : "Add"}
+          onAction={toggleName}
+          expanded={open === "name"}
+        >
+          <EditName
+            api={api}
+            current={user.full_name ?? ""}
+            onSaved={(next) => {
+              setOpen(null);
+              onChanged(next);
+            }}
+          />
+        </SettingRow>
+
         <SettingRow
           icon="shield"
           title="Two-factor login"
@@ -117,6 +149,8 @@ export function SecurityPage({ api, user, onChanged, onPasswordChanged }: Props)
           <ChangePassword api={api} twoFactorOn={on} onDone={onPasswordChanged} />
         </SettingRow>
       </section>
+
+      <RecentActivity api={api} />
 
       <section className="always-on" aria-labelledby="always-heading">
         <h2 id="always-heading">Always on for every account</h2>
@@ -417,6 +451,120 @@ function ChangePassword({ api, twoFactorOn, onDone }: { api: Api; twoFactorOn: b
       </button>
     </form>
   );
+}
+
+function EditName({ api, current, onSaved }: { api: Api; current: string; onSaved: (user: User) => void }) {
+  const toast = useToast();
+  const [name, setName] = useState(current);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!name.trim()) {
+      setError("Enter your name.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const user = await api.updateName(name.trim());
+      toast("Name saved.");
+      onSaved(user);
+    } catch (caught) {
+      setError(
+        caught instanceof ApiError && caught.code === "validation_error"
+          ? "Use up to 80 characters, on one line."
+          : securityError(caught),
+      );
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="panel-form" noValidate>
+      <p className="muted small">
+        Only the short form is ever shown to others: your first name and the first letter of your last name. Never
+        your email.
+      </p>
+      <label className="short-wide">
+        Full name
+        <input autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
+      </label>
+      {name.trim() && <p className="muted small">Others will see: {shortName(name)}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="primary" disabled={busy}>
+        {busy ? "Saving…" : "Save name"}
+      </button>
+    </form>
+  );
+}
+
+function RecentActivity({ api }: { api: Api }) {
+  const [events, setEvents] = useState<Activity[] | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let current = true;
+    api
+      .activity()
+      .then((list) => current && setEvents(list))
+      .catch(() => current && setFailed(true));
+    return () => {
+      current = false;
+    };
+  }, [api]);
+
+  return (
+    <section className="sign-ins" aria-labelledby="sign-ins-heading">
+      <div className="section-head">
+        <h2 id="sign-ins-heading">Recent sign-ins and changes</h2>
+        <span className="muted small">From the audit log. Don't recognise one? Change your password.</span>
+      </div>
+      {failed ? (
+        <p className="muted">Can't load your recent activity right now.</p>
+      ) : events === null ? (
+        <p className="muted">Loading…</p>
+      ) : events.length === 0 ? (
+        <p className="muted">Nothing yet.</p>
+      ) : (
+        <ul>
+          {events.map((event, index) => {
+            const { text, alarm } = describeAction(event.action);
+            return (
+              <li key={`${event.created_at}-${index}`} className={alarm ? "alarm" : undefined}>
+                <span className="sign-in-icon">
+                  <Icon name={alarm ? "flag" : "device"} size={18} />
+                </span>
+                <span className="sign-in-text">
+                  <b>{text}</b>
+                  <span className="muted small">
+                    {describeDevice(event.user_agent)}
+                    {event.ip ? `, ${event.ip}` : ""}
+                  </span>
+                </span>
+                <time dateTime={event.created_at} className="muted small">
+                  {formatWhen(event.created_at)}
+                </time>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function formatWhen(iso: string): string {
+  const when = new Date(iso);
+  const time = when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const today = new Date();
+  if (when.toDateString() === today.toDateString()) return `Today, ${time}`;
+  return `${when.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${time}`;
 }
 
 function groupInFours(secret: string): string {

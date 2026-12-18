@@ -1,24 +1,44 @@
 import { type FormEvent, useState } from "react";
 
-import { type Api, ApiError, type Wallet } from "./api";
+import { Amount } from "./Amount";
+import { type Api, ApiError, type Recipient, type Wallet } from "./api";
+import { Icon } from "./Icon";
+import type { Payee } from "./ledger";
 import { formatMad, LARGE_TRANSFER_CENTIMES, parseAmount } from "./money";
+import { initials } from "./names";
+import { useToast } from "./ui";
 
 type Props = {
   api: Api;
   wallet: Wallet;
   twoFactorOn: boolean;
   onSent: () => void | Promise<void>;
+  payees?: Payee[];
   newKey?: () => string;
 };
 
-export function SendMoney({ api, wallet, twoFactorOn, onSent, newKey = () => crypto.randomUUID() }: Props) {
+type Step = "details" | "review" | "done";
+
+const NOTE_MAX = 140;
+
+/**
+ * Sending money in three steps, as banks do it: details, review, done.
+ *
+ * The review step shows whose wallet the number belongs to ("Sara B."), from the API's
+ * recipient check, so a mistyped number is caught before any money moves.
+ */
+export function SendMoney({ api, wallet, twoFactorOn, onSent, payees = [], newKey = () => crypto.randomUUID() }: Props) {
+  const toast = useToast();
+  const [step, setStep] = useState<Step>("details");
   const [to, setTo] = useState("");
   const [amountText, setAmountText] = useState("");
+  const [note, setNote] = useState("");
   const [code, setCode] = useState("");
+  const [recipient, setRecipient] = useState<Recipient | null>(null);
   const [error, setError] = useState("");
-  const [sent, setSent] = useState("");
   const [busy, setBusy] = useState(false);
-  // One key per payment. Clicking "Send" again after a timeout reuses it, so the API
+  const [sent, setSent] = useState<{ centimes: number; to: string } | null>(null);
+  // One key per payment. Pressing "Send" again after a timeout reuses it, so the API
   // replays the first answer instead of paying twice. Changing the payment makes a new one.
   const [key, setKey] = useState(newKey);
 
@@ -29,29 +49,51 @@ export function SendMoney({ api, wallet, twoFactorOn, onSent, newKey = () => cry
     return (value: string) => {
       setter(value);
       setKey(newKey());
-      setSent("");
+      setError("");
     };
   }
 
-  async function submit(event: FormEvent) {
+  async function review(event: FormEvent) {
     event.preventDefault();
     setError("");
-    if (!amount.ok) {
-      setError(amount.error);
-      return;
-    }
     if (!/^\d+$/.test(to)) {
       setError("Enter the number of the wallet you're sending to.");
       return;
     }
+    if (Number(to) === wallet.id) {
+      setError("That's your own wallet. Enter someone else's.");
+      return;
+    }
+    if (!amount.ok) {
+      setError(amount.error);
+      return;
+    }
+    if (amount.centimes > wallet.balance) {
+      setError("Not enough money in your wallet for this payment.");
+      return;
+    }
     setBusy(true);
     try {
-      await api.transfer(wallet.id, Number(to), amount.centimes, key, large ? code : undefined);
-      setSent(`Sent ${formatMad(amount.centimes)} to wallet ${to}.`);
-      setTo("");
-      setAmountText("");
-      setCode("");
-      setKey(newKey());
+      setRecipient(await api.recipient(Number(to)));
+      setStep("review");
+    } catch (caught) {
+      setError(sendError(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirm(event: FormEvent) {
+    event.preventDefault();
+    if (!amount.ok) return;
+    setError("");
+    setBusy(true);
+    try {
+      await api.transfer(wallet.id, Number(to), amount.centimes, key, large ? code : undefined, note);
+      const name = recipient?.name ?? `wallet ${to}`;
+      setSent({ centimes: amount.centimes, to: name });
+      toast(`Sent ${formatMad(amount.centimes)} to ${name}.`);
+      setStep("done");
       await onSent();
     } catch (caught) {
       setError(sendError(caught));
@@ -60,9 +102,140 @@ export function SendMoney({ api, wallet, twoFactorOn, onSent, newKey = () => cry
     }
   }
 
+  function startOver() {
+    setTo("");
+    setAmountText("");
+    setNote("");
+    setCode("");
+    setRecipient(null);
+    setKey(newKey());
+    setStep("details");
+  }
+
+  if (step === "done") {
+    return (
+      <section className="send send-done" aria-labelledby="send-heading">
+        <span className="done-check" aria-hidden="true">
+          <Icon name="check" size={34} />
+        </span>
+        <h2 id="send-heading">Money sent</h2>
+        {sent && (
+          <p>
+            <Amount centimes={sent.centimes} /> MAD to {sent.to}
+          </p>
+        )}
+        <button type="button" className="primary" onClick={startOver}>
+          Send another payment
+        </button>
+      </section>
+    );
+  }
+
+  if (step === "review" && amount.ok) {
+    const blocked = large && !twoFactorOn;
+    return (
+      <form className="send" onSubmit={confirm} noValidate aria-labelledby="send-heading">
+        <div className="send-head">
+          <button type="button" className="icon-button" onClick={() => setStep("details")} aria-label="Back to the details">
+            <Icon name="back" />
+          </button>
+          <h2 id="send-heading">Check and confirm</h2>
+        </div>
+        <div className="review-amount">
+          <span className="muted small">You're sending</span>
+          <Amount centimes={amount.centimes} size="hero" />
+        </div>
+        <dl className="review-lines">
+          <div>
+            <dt>To</dt>
+            <dd>
+              {recipient?.name ? (
+                <>
+                  <b>{recipient.name}</b>
+                  <span className="muted small">Wallet {to}</span>
+                </>
+              ) : (
+                <b>Wallet {to}</b>
+              )}
+            </dd>
+          </div>
+          <div>
+            <dt>From</dt>
+            <dd>Your wallet {wallet.id}</dd>
+          </div>
+          {note.trim() && (
+            <div>
+              <dt>Note</dt>
+              <dd>{note.trim()}</dd>
+            </div>
+          )}
+          <div>
+            <dt>Balance after</dt>
+            <dd>
+              <Amount centimes={wallet.balance - amount.centimes} />
+            </dd>
+          </div>
+        </dl>
+        {!recipient?.name && (
+          <p className="notice">This person hasn't added a name. Check the wallet number with them before you send.</p>
+        )}
+        {large &&
+          (twoFactorOn ? (
+            <label>
+              2FA code, needed from 5,000.00 MAD
+              <input
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+              />
+            </label>
+          ) : (
+            <p className="notice">
+              Sending 5,000.00 MAD or more needs two-factor login. Turn it on first, on the Security page.
+            </p>
+          ))}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="primary big" disabled={busy || blocked}>
+          {busy ? "Sending…" : `Send ${formatMad(amount.centimes)}`}
+        </button>
+      </form>
+    );
+  }
+
   return (
-    <form className="send" onSubmit={submit} noValidate>
-      <h2>Send money</h2>
+    <form className="send" onSubmit={review} noValidate aria-labelledby="send-heading">
+      <h2 id="send-heading">Send money</h2>
+      {payees.length > 0 && (
+        <div className="payees">
+          <p className="muted small">Recent</p>
+          <ul>
+            {payees.map((payee) => (
+              <li key={payee.walletId}>
+                <button
+                  type="button"
+                  className="payee"
+                  aria-pressed={Number(to) === payee.walletId}
+                  onClick={() => {
+                    edit(setTo)(String(payee.walletId));
+                    document.getElementById("send-amount")?.focus();
+                  }}
+                >
+                  <span className="payee-avatar" aria-hidden="true">
+                    {payee.name ? initials(payee.name) : <Icon name="user" size={18} />}
+                  </span>
+                  <span className="payee-name">{payee.name ?? `Wallet ${payee.walletId}`}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="send-row">
         <label>
           To wallet
@@ -70,30 +243,31 @@ export function SendMoney({ api, wallet, twoFactorOn, onSent, newKey = () => cry
         </label>
         <label>
           Amount in MAD
-          <input inputMode="decimal" placeholder="0.00" value={amountText} onChange={(e) => edit(setAmountText)(e.target.value)} />
+          <input
+            id="send-amount"
+            inputMode="decimal"
+            placeholder="0.00"
+            value={amountText}
+            onChange={(e) => edit(setAmountText)(e.target.value)}
+          />
         </label>
       </div>
-      {large &&
-        (twoFactorOn ? (
-          <label>
-            2FA code, needed from 5,000.00 MAD
-            <input
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            />
-          </label>
-        ) : (
-          <p className="notice">
-            Sending 5,000.00 MAD or more needs two-factor login. Turn it on first, on the Security page.
-          </p>
-        ))}
-      {error && <p className="error" role="alert">{error}</p>}
-      {sent && <p className="success" role="status">{sent}</p>}
-      <button type="submit" className="primary" disabled={busy}>
-        {busy ? "Sending…" : "Send"}
+      <label>
+        Note <span className="optional">(optional, you both see it)</span>
+        <input
+          maxLength={NOTE_MAX}
+          placeholder="Dinner, rent, a gift…"
+          value={note}
+          onChange={(e) => edit(setNote)(e.target.value)}
+        />
+      </label>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="submit" className="primary" disabled={busy || wallet.status !== "active"}>
+        {busy ? "Checking…" : "Continue"}
       </button>
     </form>
   );
@@ -101,7 +275,7 @@ export function SendMoney({ api, wallet, twoFactorOn, onSent, newKey = () => cry
 
 function sendError(caught: unknown): string {
   if (!(caught instanceof ApiError)) {
-    return "No answer from the server. Press Send again: it won't pay twice.";
+    return "No answer from the server. Press the button again: it won't pay twice.";
   }
   switch (caught.code) {
     case "insufficient_funds":
@@ -117,7 +291,9 @@ function sendError(caught: unknown): string {
     case "invalid_two_factor_code":
       return "That code didn't work or was already used. Wait for the next one.";
     case "rate_limited":
-      return "That's a lot of payments in a minute. Wait a moment and try again.";
+      return "That's a lot of requests in a minute. Wait a moment and try again.";
+    case "validation_error":
+      return "Check the note: it can't contain line breaks.";
     default:
       return caught.message;
   }

@@ -9,6 +9,10 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./App";
+import { applyTheme, initialTheme } from "./ui";
+
+// Set the theme before the first paint, so a dark-mode user never sees a white flash.
+applyTheme(initialTheme());
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

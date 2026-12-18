@@ -4,12 +4,23 @@ import { AdminPage } from "./AdminPage";
 import { Api, type User } from "./api";
 import { Icon, type IconName } from "./Icon";
 import { LoginPage } from "./LoginPage";
+import { initials } from "./names";
 import { SecurityPage } from "./SecurityPage";
+import { UiProvider, useTheme } from "./ui";
 import { WalletPage } from "./WalletPage";
 
 type View = "wallet" | "security" | "admin";
 
-export function App({ api: given }: { api?: Api }) {
+export function App({ api }: { api?: Api }) {
+  return (
+    <UiProvider>
+      <Screens api={api} />
+    </UiProvider>
+  );
+}
+
+function Screens({ api: given }: { api?: Api }) {
+  const [theme, toggleTheme] = useTheme();
   const [user, setUser] = useState<User | null>(null);
   const [view, setView] = useState<View>("wallet");
   const [notice, setNotice] = useState("");
@@ -72,9 +83,22 @@ export function App({ api: given }: { api?: Api }) {
         </nav>
         <div className="account">
           <span className="avatar" aria-hidden="true">
-            {user.email[0]?.toUpperCase()}
+            {initials(user.full_name ?? user.email)}
           </span>
-          <span className="who">{user.email}</span>
+          <span className="who">
+            {user.full_name && <b>{user.full_name}</b>}
+            <span>{user.email}</span>
+          </span>
+          <button
+            type="button"
+            className="theme-toggle"
+            aria-pressed={theme === "dark"}
+            aria-label="Dark mode"
+            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            onClick={toggleTheme}
+          >
+            <Icon name={theme === "dark" ? "sun" : "moon"} />
+          </button>
           <button type="button" className="logout" onClick={logOut}>
             <Icon name="logout" />
             Log out

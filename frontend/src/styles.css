@@ -16,6 +16,18 @@
   --rule: #dde1ec;
   --money-in: #12805a;
   --money-out: #c0392b;
+  /* Surfaces and lines that change in dark mode. */
+  --heading: var(--night);
+  --tint: #e5e9fb;
+  --tint-soft: #f3f5fc;
+  --in-bg: #e1f3ea;
+  --out-bg: #fbe8e6;
+  --warn-bg: #fff6dc;
+  --warn-rule: #f6dd99;
+  --warn-ink: #8a5a00;
+  --field-border: #c3c9d9;
+  --field-border-strong: #9aa3bb;
+  --shadow: 0 1px 2px rgb(21 33 102 / 6%), 0 8px 24px rgb(21 33 102 / 8%);
 
   /* Zellige: an eight-point star (two squares, one turned 45°) joined to its neighbours
      by diagonals. Drawn as a tile, in white lines on the blue. */
@@ -50,7 +62,7 @@ h2 {
   font-family: var(--display);
   line-height: 1.15;
   margin: 0 0 0.75rem;
-  color: var(--night);
+  color: var(--heading);
 }
 
 h1 {
@@ -71,7 +83,7 @@ p {
 code {
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-size: 0.88em;
-  background: #e9ecf6;
+  background: var(--tint);
   padding: 0.08em 0.35em;
   border-radius: 4px;
 }
@@ -86,12 +98,12 @@ input {
   font: inherit;
   color: inherit;
   background: var(--surface);
-  border: 1px solid #c3c9d9;
+  border: 1px solid var(--field-border);
   border-radius: 8px;
 }
 
 input:hover {
-  border-color: #9aa3bb;
+  border-color: var(--field-border-strong);
 }
 
 label {
@@ -112,7 +124,7 @@ button {
 }
 
 button:hover:not(:disabled) {
-  border-color: #b7bed1;
+  border-color: var(--field-border-strong);
 }
 
 button:disabled {
@@ -148,7 +160,7 @@ button.danger {
 }
 
 button.danger:hover:not(:disabled) {
-  background: #fbeceb;
+  background: var(--out-bg);
   border-color: currentColor;
 }
 
@@ -182,7 +194,7 @@ input:focus-visible {
 }
 
 .notice {
-  background: #fff6dc;
+  background: var(--warn-bg);
   border-left: 4px solid var(--saffron);
   padding: 0.6rem 0.8rem;
   border-radius: 0 6px 6px 0;
@@ -364,7 +376,7 @@ button.center {
   height: 3.25rem;
   margin-bottom: 1rem;
   border-radius: 50%;
-  background: #e5e9fb;
+  background: var(--tint);
   color: var(--majorelle);
 }
 
@@ -388,8 +400,8 @@ button.center {
 .demo-hint {
   padding: 0.85rem 1rem;
   border-radius: 10px;
-  background: #fff6dc;
-  border: 1px solid #f6dd99;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-rule);
   color: var(--ink);
 }
 
@@ -457,7 +469,7 @@ button.center {
 .account {
   margin-top: auto;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.25rem 0.65rem;
   padding: 1rem 0.75rem 0;
@@ -476,11 +488,38 @@ button.center {
 }
 
 .who {
+  display: grid;
+  min-width: 0;
   color: #dfe5ff;
   font-size: var(--step--1);
+  line-height: 1.3;
+}
+
+.who > * {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.who b {
+  color: #fff;
+}
+
+.theme-toggle {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  background: transparent;
+  color: #dfe5ff;
+}
+
+.theme-toggle:hover:not(:disabled) {
+  color: #fff;
+  border-color: rgb(255 255 255 / 0.45);
 }
 
 .logout {
@@ -681,7 +720,7 @@ button.link {
   width: 3rem;
   height: 3rem;
   border-radius: 50%;
-  background: #e5e9fb;
+  background: var(--tint);
   color: var(--majorelle);
 }
 
@@ -722,17 +761,17 @@ button.link {
 }
 
 .summary-tile.in .tile-icon {
-  background: #e1f3ea;
+  background: var(--in-bg);
   color: var(--money-in);
 }
 
 .summary-tile.out .tile-icon {
-  background: #fbe8e6;
+  background: var(--out-bg);
   color: var(--money-out);
 }
 
 .summary-tile.neutral .tile-icon {
-  background: #e5e9fb;
+  background: var(--tint);
   color: var(--majorelle);
 }
 
@@ -745,7 +784,7 @@ button.link {
   grid-column: 1 / -1;
   font-size: var(--step-1);
   font-weight: 700;
-  color: var(--night);
+  color: var(--heading);
 }
 
 /* Activity feed */
@@ -785,16 +824,29 @@ button.link {
   padding: 0;
 }
 
+/* Each movement is a button that opens its details. */
 .movement {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.85rem;
-  padding: 0.7rem 0;
+  padding: 0.7rem 0.5rem;
+  margin: 0 -0.5rem;
+  width: calc(100% + 1rem);
+  text-align: left;
+  color: inherit;
+  background: transparent;
+  border: none;
   border-bottom: 1px solid var(--rule);
+  border-radius: 0;
 }
 
-.day li:last-child {
+.movement:hover:not(:disabled) {
+  background: var(--tint-soft);
+  border-color: var(--rule);
+}
+
+.day li:last-child .movement {
   border-bottom: none;
 }
 
@@ -807,17 +859,17 @@ button.link {
 }
 
 .movement.in .movement-icon {
-  background: #e1f3ea;
+  background: var(--in-bg);
   color: var(--money-in);
 }
 
 .movement.out .movement-icon {
-  background: #fbe8e6;
+  background: var(--out-bg);
   color: var(--money-out);
 }
 
 .movement.deposit .movement-icon {
-  background: #e5e9fb;
+  background: var(--tint);
   color: var(--majorelle);
 }
 
@@ -840,6 +892,11 @@ button.link {
   font-size: var(--step--1);
   color: var(--ink-soft);
   white-space: nowrap;
+}
+
+.movement-meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .movement-amount {
@@ -1016,7 +1073,7 @@ tbody tr:last-child td {
 }
 
 .setting.open .setting-row {
-  background: #f3f5fc;
+  background: var(--tint-soft);
 }
 
 .setting-icon {
@@ -1025,7 +1082,7 @@ tbody tr:last-child td {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 50%;
-  background: #e5e9fb;
+  background: var(--tint);
   color: var(--majorelle);
 }
 
@@ -1040,7 +1097,7 @@ tbody tr:last-child td {
   flex-wrap: wrap;
   gap: 0.5rem;
   font-weight: 700;
-  color: var(--night);
+  color: var(--heading);
 }
 
 .setting-detail {
@@ -1056,31 +1113,31 @@ tbody tr:last-child td {
 }
 
 .pill.good {
-  background: #e1f3ea;
+  background: var(--in-bg);
   color: var(--money-in);
 }
 
 .pill.warn {
-  background: #fff1cc;
-  color: #8a5a00;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
 }
 
 .setting-action {
   font-weight: 700;
   color: var(--majorelle);
-  border-color: #c9d1f3;
+  border-color: var(--field-border);
   border-radius: 999px;
   padding: 0.45rem 1.1rem;
 }
 
 .setting-action:hover:not(:disabled) {
-  background: #eef1fd;
+  background: var(--tint-soft);
   border-color: var(--majorelle);
 }
 
 .setting-panel {
   padding: 0.5rem 1.4rem 1.5rem calc(1.4rem + 2.75rem + 1rem);
-  background: #f3f5fc;
+  background: var(--tint-soft);
 }
 
 .panel-form {
@@ -1123,7 +1180,7 @@ tbody tr:last-child td {
 .steps h3 {
   font-size: var(--step-0);
   margin: 0 0 0.25rem;
-  color: var(--night);
+  color: var(--heading);
 }
 
 .steps label {
@@ -1223,7 +1280,7 @@ tbody tr:last-child td {
 }
 
 .alerts th {
-  background: #eef0f8;
+  background: var(--tint-soft);
 }
 
 .actions {
@@ -1234,6 +1291,630 @@ tbody tr:last-child td {
 
 .empty {
   max-width: 32rem;
+}
+
+/* Shared small controls */
+
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--ink-soft);
+}
+
+.icon-button.on-blue {
+  flex: none;
+  background: rgb(255 255 255 / 0.12);
+  border-color: rgb(255 255 255 / 0.25);
+  color: #fff;
+}
+
+.icon-button.on-blue:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.22);
+  border-color: rgb(255 255 255 / 0.5);
+}
+
+.optional {
+  font-weight: 400;
+}
+
+select {
+  font: inherit;
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--field-border);
+  border-radius: 8px;
+  padding: 0.55rem 0.7rem;
+}
+
+.mono {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0.02em;
+}
+
+/* Balance and chart on the account card */
+
+.card-balance {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.money.masked {
+  letter-spacing: 0.08em;
+}
+
+.balance-chart {
+  margin: 1.25rem 0 0;
+}
+
+.balance-chart svg {
+  display: block;
+  width: 100%;
+  height: 84px;
+  overflow: visible;
+}
+
+.chart-line {
+  fill: none;
+  stroke: var(--saffron);
+  stroke-width: 2.25;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.balance-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 0.35rem;
+  color: #c4cbec;
+  font-size: 0.75rem;
+}
+
+/* Activity filters */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.75rem 0 0.25rem;
+}
+
+.search {
+  position: relative;
+  flex: 1 1 14rem;
+  font-weight: 400;
+}
+
+.search .icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-soft);
+}
+
+.search input {
+  margin: 0;
+  padding-left: 2.35rem;
+}
+
+.filters .segmented {
+  margin: 0;
+}
+
+.filters .segmented button {
+  padding: 0.55rem 0.85rem;
+  font-size: var(--step--1);
+}
+
+.no-results {
+  padding: 2rem 0 1rem;
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.no-results p {
+  margin: 0 auto 0.5rem;
+}
+
+/* Send money: the three steps */
+
+.send-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: -0.5rem;
+}
+
+.send-head .icon-button {
+  border: none;
+  background: transparent;
+}
+
+.send-head .icon-button:hover {
+  background: var(--tint-soft);
+}
+
+.payees p {
+  margin: 0 0 0.5rem;
+}
+
+.payees ul {
+  display: flex;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+}
+
+.payee {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  width: 4.5rem;
+  padding: 0.35rem 0.1rem;
+  border: none;
+  background: transparent;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.payee-avatar {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--majorelle);
+  font-size: var(--step--1);
+  font-weight: 700;
+}
+
+.payee[aria-pressed="true"] .payee-avatar {
+  background: var(--majorelle);
+  color: #fff;
+  box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--saffron);
+}
+
+.payee-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-amount {
+  display: grid;
+  gap: 0.35rem;
+  padding: 1rem 0 0.25rem;
+  color: var(--heading);
+}
+
+.review-amount .money-hero {
+  font-size: clamp(2.4rem, 6vw, 3.2rem);
+}
+
+.review-amount .currency {
+  color: var(--saffron-deep);
+}
+
+.review-lines,
+.receipt-lines {
+  display: grid;
+  margin: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.review-lines > div,
+.receipt-lines > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.review-lines dt,
+.receipt-lines dt {
+  color: var(--ink-soft);
+  font-size: var(--step--1);
+}
+
+.review-lines dd,
+.receipt-lines dd {
+  display: grid;
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.send-done {
+  justify-items: center;
+  text-align: center;
+  padding-block: 2rem;
+}
+
+.send-done p {
+  margin: 0;
+  font-weight: 600;
+}
+
+/* The one orchestrated moment: the check draws itself when money is sent. */
+.done-check {
+  display: grid;
+  place-items: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 50%;
+  background: var(--in-bg);
+  color: var(--money-in);
+  animation: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+.done-check path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: draw 0.4s 0.25s ease-out forwards;
+}
+
+@keyframes pop {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Movement details: a panel from the right, with a receipt that prints on its own */
+
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(14 20 48 / 0.45);
+  animation: fade 0.2s ease-out;
+}
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(26rem, 100%);
+  height: 100%;
+  overflow-y: auto;
+  background: var(--surface);
+  box-shadow: -12px 0 40px rgb(14 20 48 / 0.25);
+  animation: slide-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.drawer-head {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.75rem;
+}
+
+.drawer-head .icon-button {
+  border: none;
+  background: transparent;
+}
+
+.drawer-head .icon-button:hover {
+  background: var(--tint-soft);
+}
+
+.receipt {
+  display: grid;
+  justify-items: center;
+  padding: 0 1.75rem 1rem;
+  text-align: center;
+}
+
+.receipt-brand {
+  margin: 0 0 1.25rem;
+  font-family: var(--display);
+  font-weight: 700;
+  color: var(--majorelle);
+}
+
+.receipt-icon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  margin-bottom: 0.75rem;
+}
+
+.receipt-icon.in {
+  background: var(--in-bg);
+  color: var(--money-in);
+}
+
+.receipt-icon.out {
+  background: var(--out-bg);
+  color: var(--money-out);
+}
+
+.receipt-icon.deposit {
+  background: var(--tint);
+  color: var(--majorelle);
+}
+
+.receipt h2 {
+  margin: 0 0 0.35rem;
+}
+
+.receipt-amount {
+  margin: 0;
+  font-size: var(--step-2);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.receipt-amount.in {
+  color: var(--money-in);
+}
+
+.receipt-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0.5rem 0 1.25rem;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  background: var(--in-bg);
+  color: var(--money-in);
+  font-size: var(--step--1);
+  font-weight: 600;
+}
+
+.receipt-lines {
+  width: 100%;
+  text-align: left;
+}
+
+.receipt-foot {
+  margin: 1.25rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.75rem;
+}
+
+.drawer-actions {
+  margin-top: auto;
+  padding: 1rem 1.75rem 1.5rem;
+}
+
+.drawer-actions .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+/* Pop-up messages */
+
+.toasts {
+  position: fixed;
+  z-index: 20;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 0.5rem;
+  justify-items: center;
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  max-width: min(28rem, calc(100vw - 2rem));
+  padding: 0.65rem 1.1rem;
+  border-radius: 999px;
+  background: var(--night);
+  color: #fff;
+  font-size: var(--step--1);
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgb(14 20 48 / 0.3);
+  animation: rise 0.25s ease-out;
+}
+
+.toast .icon {
+  color: var(--saffron);
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(0.75rem);
+    opacity: 0;
+  }
+}
+
+/* Loading placeholders */
+
+.skeleton {
+  border-radius: 12px;
+  background: linear-gradient(90deg, var(--tint-soft) 25%, var(--tint) 50%, var(--tint-soft) 75%) 0 0 / 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+.skeleton-title {
+  width: 16rem;
+  height: 2.25rem;
+}
+
+.skeleton-card {
+  height: 15rem;
+  border-radius: 20px;
+}
+
+.skeleton-row {
+  display: flex;
+  gap: 1rem;
+}
+
+.skeleton-quick {
+  width: 3rem;
+  height: 3rem;
+  border-radius: 50%;
+}
+
+.skeleton-line {
+  height: 3.25rem;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* Recent sign-ins on the Security page */
+
+.sign-ins {
+  margin-top: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  padding: 1.35rem clamp(1rem, 2.5vw, 1.6rem);
+}
+
+.sign-ins ul {
+  list-style: none;
+  margin: 0.5rem 0 0;
+  padding: 0;
+}
+
+.sign-ins li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.sign-ins li:last-child {
+  border-bottom: none;
+}
+
+.sign-in-icon {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--majorelle);
+}
+
+.sign-ins li.alarm .sign-in-icon {
+  background: var(--out-bg);
+  color: var(--money-out);
+}
+
+.sign-in-text {
+  display: grid;
+  min-width: 0;
+}
+
+.sign-in-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.short-wide {
+  max-width: 24rem;
+}
+
+/* Dark mode: the same Majorelle blue, at night. The blue card and sidebar stay as they
+   are; the page, the surfaces and the text change around them. */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --limewash: #0d1230;
+  --surface: #151c3d;
+  --ink: #e7eaf6;
+  --ink-soft: #a6afcb;
+  --rule: #28315a;
+  --heading: #ffffff;
+  --tint: #232d5c;
+  --tint-soft: #1b2349;
+  --in-bg: #123a2d;
+  --out-bg: #45201f;
+  --warn-bg: #3a2f14;
+  --warn-rule: #66511a;
+  --warn-ink: #ffd36b;
+  --field-border: #39457a;
+  --field-border-strong: #56639c;
+  --money-in: #4fd49c;
+  --money-out: #ff8b7c;
+  --majorelle: #5b77f2;
+}
+
+:root[data-theme="dark"] .quick-icon,
+:root[data-theme="dark"] .payee-avatar,
+:root[data-theme="dark"] .sign-in-icon,
+:root[data-theme="dark"] .setting-icon {
+  color: #c9d3ff;
+}
+
+:root[data-theme="dark"] .account-card {
+  background: var(--zellige) right -14px top -14px / 56px 56px, #2b47c9;
+}
+
+/* Printing a receipt: only the receipt, in black on white. */
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .receipt,
+  .receipt * {
+    visibility: visible;
+  }
+
+  .receipt {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    color: #000;
+  }
+
+  .drawer {
+    box-shadow: none;
+  }
 }
 
 /* Small screens: a top bar, the bottom tab bar, and one column. */
@@ -1420,8 +2101,43 @@ tbody tr:last-child td {
   }
 }
 
+@media (max-width: 760px) {
+  .quick {
+    font-size: 0.8rem;
+    white-space: nowrap;
+  }
+
+  .theme-toggle {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .filters .segmented {
+    order: 2;
+  }
+
+  .period {
+    order: 3;
+  }
+
+  .drawer {
+    width: 100%;
+  }
+
+  .toasts {
+    bottom: 5.5rem; /* above the tab bar */
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
+    animation: none !important;
+  }
+
+  .done-check path {
+    stroke-dashoffset: 0;
   }
 }

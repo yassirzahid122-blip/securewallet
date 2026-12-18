@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
@@ -30,6 +31,17 @@ class UserOut(BaseModel):
     # Lets a frontend show the admin page. It reveals nothing new: the user can already
     # call /admin routes and see the 403. The routes themselves still check the role.
     is_admin: bool
+
+
+class ActivityOut(BaseModel):
+    """One of your own security events: a sign-in, a failed try, a password change..."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    action: str
+    created_at: datetime
+    ip: str | None
+    user_agent: str | None
 
 
 class ProfileUpdate(BaseModel):

@@ -1,12 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.api.deps import CurrentUser, SessionDep
 from app.api.errors import ApiError
 from app.api.rate_limits import limit_login, limit_registration, limit_two_factor_login
 from app.schemas.auth import (
+    ActivityOut,
     ChangePasswordRequest,
     LogoutRequest,
     ProfileUpdate,
@@ -17,7 +18,7 @@ from app.schemas.auth import (
     TwoFactorLoginRequest,
     UserOut,
 )
-from app.services import auth
+from app.services import activity, auth
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -134,3 +135,13 @@ def me(user: CurrentUser) -> UserOut:
 def update_me(body: ProfileUpdate, user: CurrentUser, session: SessionDep) -> UserOut:
     """Set your name. Others see only its short form ("Sara B.") when they pay you."""
     return UserOut.model_validate(auth.update_profile(session, user.id, body.full_name))
+
+
+@router.get("/activity")
+def my_activity(
+    user: CurrentUser,
+    session: SessionDep,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> list[ActivityOut]:
+    """Your recent sign-ins and security changes, newest first, from the audit log."""
+    return [ActivityOut.model_validate(entry) for entry in activity.recent(session, user.id, limit)]

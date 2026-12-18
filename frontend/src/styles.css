@@ -365,6 +365,58 @@ td {
   color: var(--ink-soft);
 }
 
+/* Security */
+
+.security {
+  max-width: 44rem;
+}
+
+.steps {
+  margin: 1.5rem 0 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 2rem;
+}
+
+.steps li::marker {
+  font-weight: 700;
+  color: var(--majorelle);
+}
+
+.steps h2 {
+  font-size: var(--step-0);
+}
+
+.qr {
+  display: block;
+  background: #fff;
+  padding: 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  margin-bottom: 0.75rem;
+}
+
+.secret {
+  display: inline-block;
+  margin-top: 0.35rem;
+  font-size: var(--step-0);
+  letter-spacing: 0.04em;
+  word-break: break-all;
+}
+
+.setup label,
+.narrow {
+  max-width: 20rem;
+}
+
+.setup .primary {
+  margin-top: 1rem;
+}
+
+.narrow {
+  margin-top: 1rem;
+}
+
 /* Admin */
 
 .admin {

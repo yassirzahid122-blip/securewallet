@@ -87,8 +87,7 @@ export function SendMoney({ api, wallet, twoFactorOn, onSent, newKey = () => cry
           </label>
         ) : (
           <p className="notice">
-            Sending 5,000.00 MAD or more needs two-factor login. Turn it on first with{" "}
-            <code>/auth/2fa/setup</code> in Swagger.
+            Sending 5,000.00 MAD or more needs two-factor login. Turn it on first, on the Security page.
           </p>
         ))}
       {error && <p className="error" role="alert">{error}</p>}

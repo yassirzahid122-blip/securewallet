@@ -3,9 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { AdminPage } from "./AdminPage";
 import { Api, type User } from "./api";
 import { LoginPage } from "./LoginPage";
+import { SecurityPage } from "./SecurityPage";
 import { WalletPage } from "./WalletPage";
 
-type View = "wallet" | "admin";
+type View = "wallet" | "security" | "admin";
 
 export function App({ api: given }: { api?: Api }) {
   const [user, setUser] = useState<User | null>(null);
@@ -57,6 +58,14 @@ export function App({ api: given }: { api?: Api }) {
           >
             Wallet
           </button>
+          <button
+            type="button"
+            className="tab"
+            aria-current={view === "security" ? "page" : undefined}
+            onClick={() => setView("security")}
+          >
+            Security
+          </button>
           {user.is_admin && (
             <button
               type="button"
@@ -73,7 +82,11 @@ export function App({ api: given }: { api?: Api }) {
           Log out
         </button>
       </header>
-      <main>{view === "wallet" ? <WalletPage api={api} user={user} /> : <AdminPage api={api} />}</main>
+      <main>
+        {view === "wallet" && <WalletPage api={api} user={user} />}
+        {view === "security" && <SecurityPage api={api} user={user} onChanged={setUser} />}
+        {view === "admin" && <AdminPage api={api} />}
+      </main>
     </div>
   );
 }

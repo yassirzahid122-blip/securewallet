@@ -12,7 +12,7 @@ Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScrip
 | In numbers | |
 | --- | --- |
 | Transfers fired at the same moment, money lost or created | 500, **0 centimes** in every run |
-| Tests, run on every push | **192** for the API, against real PostgreSQL and Redis; **37** for the web app |
+| Tests, run on every push | **192** for the API, against real PostgreSQL and Redis; **41** for the web app |
 | OWASP API Security Top 10 (2023) risks reviewed | **10 / 10** |
 | Checks on every push | Ruff, mypy strict, Bandit, pip-audit, pytest; TypeScript, Vitest, npm audit |
 
@@ -90,7 +90,8 @@ Running it twice changes nothing.
 ## Web app
 
 A small React app on top of the API: log in (with the 2FA code step), see the balance
-and the ledger with a running balance, send money, and, for admins, review fraud alerts.
+and the ledger with a running balance, send money, turn two-factor login on or off
+(scan a QR code, then confirm with a first code), and, for admins, review fraud alerts.
 It needs [Node.js](https://nodejs.org/) 22.12 or later. With the API running:
 
 ```powershell
@@ -113,6 +114,8 @@ Open http://localhost:5173 and log in as `demo-ali@example.com`.
 - **One Idempotency-Key per payment.** Pressing Send again after a timeout reuses the
   key, so the API replays the first answer instead of paying twice.
 - **Amounts are parsed as text into integer centimes**, never through floating point.
+- **The 2FA QR code is shown as an image** (`<img src="data:image/svg+xml,...">`), not
+  inserted into the page, so any script inside the SVG can't run.
 - The dev server forwards `/api` to the API, so the browser sees one origin and the API
   needs no CORS settings.
 

@@ -208,11 +208,11 @@ input:focus-visible {
   white-space: nowrap;
 }
 
-/* Login: the blue panel on the left, the form on the right. */
+/* Login: the blue brand panel on the left, the form on the right. */
 
 .login {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(20rem, 1fr);
+  grid-template-columns: minmax(0, 1.05fr) minmax(22rem, 1fr);
   min-height: 100vh;
   padding: 0;
 }
@@ -220,38 +220,177 @@ input:focus-visible {
 .login-art {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  padding: clamp(2rem, 6vw, 4.5rem);
-  background: var(--zellige) center / 56px 56px, var(--majorelle);
+  justify-content: space-between;
+  gap: 3rem;
+  padding: clamp(2rem, 5vw, 3.5rem);
+  background: var(--zellige) center / 56px 56px, var(--night);
   color: #fff;
-}
-
-.login-art p {
-  font-size: var(--step-1);
-  line-height: 1.45;
-  max-width: 26ch;
-  color: #dfe5ff;
-  margin: 0;
 }
 
 .brand-large {
-  font-size: clamp(2.4rem, 5vw, 3.6rem);
-  color: #fff;
-  margin-bottom: 1rem;
+  font-family: var(--display);
+  font-size: var(--step-2);
+  font-weight: 700;
+}
+
+.login-pitch {
+  max-width: 28rem;
+}
+
+/* A drawn card, tilted a little, standing in for a product photo. */
+.demo-card {
+  display: grid;
+  align-content: space-between;
+  width: min(100%, 21rem);
+  aspect-ratio: 1.586;
+  padding: 1.25rem 1.4rem;
+  margin-bottom: 2.5rem;
+  border-radius: 18px;
+  background: var(--zellige) right -14px top -14px / 56px 56px, var(--majorelle);
+  box-shadow: 0 30px 50px -25px rgb(0 0 0 / 0.6);
+  transform: rotate(-4deg);
+  font-size: var(--step--1);
+}
+
+.demo-card-top {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.demo-card-top span:last-child {
+  color: var(--saffron);
+  font-weight: 700;
+}
+
+.demo-card-chip {
+  width: 2.6rem;
+  height: 1.9rem;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #ffd666, var(--saffron-deep));
+}
+
+.demo-card-number {
+  font-size: var(--step-1);
+  letter-spacing: 0.08em;
+  color: #dfe5ff;
+}
+
+.login-tagline {
+  font-family: var(--display);
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  line-height: 1.2;
+  font-weight: 600;
+  margin-bottom: 1.5rem;
+}
+
+.login-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.85rem;
+  color: #dfe5ff;
+}
+
+.login-features li {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+}
+
+.login-features .icon {
+  color: var(--saffron);
+  margin-top: 0.1rem;
+}
+
+.login-panel {
+  display: grid;
+  place-items: center;
+  padding: 2rem 1.5rem;
 }
 
 .login-form {
-  align-self: center;
   width: 100%;
-  max-width: 26rem;
-  margin: 0 auto;
-  padding: 3rem 1.5rem;
+  max-width: 25rem;
+}
+
+.login-form h1 {
+  font-size: var(--step-3);
+  margin-bottom: 0.35rem;
+}
+
+.password-field {
+  position: relative;
+  margin-top: -0.65rem;
+}
+
+.password-field input {
+  padding-right: 3rem;
+}
+
+.reveal {
+  position: absolute;
+  right: 0.3rem;
+  bottom: 0.3rem;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.2rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--ink-soft);
+}
+
+.reveal:hover:not(:disabled) {
+  color: var(--majorelle);
+}
+
+button.big {
+  padding: 0.85rem 1rem;
+  font-size: var(--step-0);
+  border-radius: 10px;
+}
+
+button.center {
+  justify-self: center;
+}
+
+.step-icon {
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  margin-bottom: 1rem;
+  border-radius: 50%;
+  background: #e5e9fb;
+  color: var(--majorelle);
+}
+
+.code-input {
+  font-size: 1.6rem;
+  letter-spacing: 0.5em;
+  text-align: center;
+  padding: 0.7rem;
+}
+
+.code-input::placeholder {
+  color: #c3c9d9;
 }
 
 .stack-form {
   display: grid;
   gap: 1rem;
-  margin: 1.25rem 0 2rem;
+  margin: 1.75rem 0 2rem;
+}
+
+.demo-hint {
+  padding: 0.85rem 1rem;
+  border-radius: 10px;
+  background: #fff6dc;
+  border: 1px solid #f6dd99;
+  color: var(--ink);
 }
 
 .hint {
@@ -947,12 +1086,21 @@ tbody tr:last-child td {
     min-height: 0;
   }
 
+  /* On a phone the form comes first; the brand panel shrinks to a header. */
   .login-art {
-    padding: 2.5rem 1.5rem 2rem;
+    padding: 1.25rem 1.5rem;
   }
 
-  .login-form {
-    padding: 1.5rem;
+  .login-pitch {
+    display: none;
+  }
+
+  .login-panel {
+    padding: 2rem 1.25rem 3rem;
+  }
+
+  .login-form h1 {
+    font-size: var(--step-2);
   }
 
   .shell {

@@ -58,3 +58,15 @@ it("explains a refused login without saying whether the account exists", async (
 
   expect(screen.getByRole("alert")).toHaveTextContent("Wrong email or password");
 });
+
+it("shows and hides the password on request", async () => {
+  render(<LoginPage api={fakeApi({})} onLoggedIn={vi.fn()} />);
+  const field = screen.getByLabelText("Password");
+  expect(field).toHaveAttribute("type", "password");
+
+  await userEvent.click(screen.getByRole("button", { name: "Show password" }));
+  expect(field).toHaveAttribute("type", "text");
+
+  await userEvent.click(screen.getByRole("button", { name: "Hide password" }));
+  expect(field).toHaveAttribute("type", "password");
+});

@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import { type Api, ApiError, type User } from "./api";
+import { Icon } from "./Icon";
 
 type Props = { api: Api; notice?: string; onLoggedIn: (user: User) => void };
 
@@ -11,6 +12,7 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
   const [code, setCode] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   async function run(step: () => Promise<void>) {
     setBusy(true);
@@ -48,73 +50,128 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
   return (
     <main className="login">
       <aside className="login-art">
-        <h1 className="brand-large">SecureWallet</h1>
-        <p>A dirham wallet whose balance is never stored, only added up from its ledger.</p>
+        <span className="brand-large">SecureWallet</span>
+        <div className="login-pitch">
+          {/* A picture of a card, not real data: hidden from screen readers. */}
+          <div className="demo-card" aria-hidden="true">
+            <span className="demo-card-top">
+              <span>Current account</span>
+              <span>MAD</span>
+            </span>
+            <span className="demo-card-chip" />
+            <span className="demo-card-number">Wallet •••• ••••</span>
+          </div>
+          <p className="login-tagline">Your dirhams, kept by a ledger that never forgets.</p>
+          <ul className="login-features">
+            <li>
+              <Icon name="ledger" />
+              Every balance is added up from the ledger, never stored
+            </li>
+            <li>
+              <Icon name="shield" />
+              Two-factor login with an authenticator app
+            </li>
+            <li>
+              <Icon name="check" />A payment retried after a timeout is never charged twice
+            </li>
+          </ul>
+        </div>
       </aside>
-      <div className="login-form">
 
-      <h2>Log in</h2>
-      {notice && <p className="notice">{notice}</p>}
+      <div className="login-panel">
+        <div className="login-form">
+          {mfaToken === null ? (
+            <>
+              <h1>Welcome back</h1>
+              <p className="muted">Log in to see your balance and send money.</p>
+              {notice && <p className="notice">{notice}</p>}
+              <form onSubmit={submitPassword} className="stack-form">
+                <label>
+                  Email
+                  <input
+                    type="email"
+                    autoComplete="username"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </label>
+                <label htmlFor="login-password">Password</label>
+                <div className="password-field">
+                  <input
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button
+                    type="button"
+                    className="reveal"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    onClick={() => setShowPassword((shown) => !shown)}
+                  >
+                    <Icon name={showPassword ? "eyeOff" : "eye"} />
+                  </button>
+                </div>
+                {error && <p className="error" role="alert">{error}</p>}
+                <button type="submit" className="primary big" disabled={busy}>
+                  {busy ? "Logging in…" : "Log in"}
+                </button>
+              </form>
+            </>
+          ) : (
+            <>
+              <span className="step-icon">
+                <Icon name="lock" size={26} />
+              </span>
+              <h1>Two-step check</h1>
+              <p className="muted">
+                Your account has two-factor login. Enter the 6-digit code your authenticator app shows for
+                SecureWallet.
+              </p>
+              <form onSubmit={submitCode} className="stack-form">
+                <label>
+                  Code
+                  <input
+                    className="code-input"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]{6}"
+                    maxLength={6}
+                    required
+                    autoFocus
+                    placeholder="000000"
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                  />
+                </label>
+                {error && <p className="error" role="alert">{error}</p>}
+                <button type="submit" className="primary big" disabled={busy}>
+                  {busy ? "Checking…" : "Log in"}
+                </button>
+                <button
+                  type="button"
+                  className="link center"
+                  onClick={() => {
+                    setMfaToken(null);
+                    setCode("");
+                    setError("");
+                  }}
+                >
+                  Use a different account
+                </button>
+              </form>
+            </>
+          )}
 
-      {mfaToken === null ? (
-        <form onSubmit={submitPassword} className="stack-form">
-          <label>
-            Email
-            <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          </label>
-          <label>
-            Password
-            <input
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button type="submit" className="primary" disabled={busy}>
-            {busy ? "Logging in…" : "Log in"}
-          </button>
-        </form>
-      ) : (
-        <form onSubmit={submitCode} className="stack-form">
-          <p>Your account has two-factor login. Enter the 6-digit code from your authenticator app.</p>
-          <label>
-            Code
-            <input
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              required
-              autoFocus
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            />
-          </label>
-          {error && <p className="error" role="alert">{error}</p>}
-          <button type="submit" className="primary" disabled={busy}>
-            {busy ? "Checking…" : "Log in"}
-          </button>
-          <button
-            type="button"
-            className="quiet"
-            onClick={() => {
-              setMfaToken(null);
-              setCode("");
-              setError("");
-            }}
-          >
-            Use a different account
-          </button>
-        </form>
-      )}
-
-      <p className="hint">
-        Trying the demo? Run <code>python -m app.cli seed-demo</code>, then log in as{" "}
-        <code>demo-ali@example.com</code> with <code>demo-password-123</code>.
-      </p>
+          <div className="hint demo-hint">
+            <b>Trying the demo?</b> Run <code>python -m app.cli seed-demo</code>, then log in as{" "}
+            <code>demo-ali@example.com</code> with <code>demo-password-123</code>.
+          </div>
+        </div>
       </div>
     </main>
   );

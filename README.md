@@ -12,7 +12,7 @@ Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScrip
 | In numbers | |
 | --- | --- |
 | Transfers fired at the same moment, money lost or created | 500, **0 centimes** in every run |
-| Tests, run on every push | **192** for the API, against real PostgreSQL and Redis; **46** for the web app |
+| Tests, run on every push | **215** for the API, against real PostgreSQL and Redis; **70** for the web app |
 | OWASP API Security Top 10 (2023) risks reviewed | **10 / 10** |
 | Checks on every push | Ruff, mypy strict, Bandit, pip-audit, pytest; TypeScript, Vitest, npm audit |
 
@@ -59,7 +59,8 @@ http://localhost:8000/docs.
 
 ## Try it in two minutes
 
-In a second terminal, create two demo users with some money and a short history:
+In a second terminal, create five demo users with names and three months of history
+(salaries, rent and everyday payments between friends, each with a note):
 
 ```powershell
 docker compose exec api python -m app.cli seed-demo
@@ -67,31 +68,45 @@ docker compose exec api python -m app.cli seed-demo
 
 ```text
 Demo users created:
-  demo-ali@example.com     wallet 860    4,625.50 MAD
-  demo-sara@example.com    wallet 861    1,374.50 MAD
-Password for both: demo-password-123
+  demo-ali@example.com     wallet 2      30,103.75 MAD
+  demo-sara@example.com    wallet 3      21,128.75 MAD
+  demo-youssef@example.com wallet 4      25,066.50 MAD
+  demo-imane@example.com   wallet 5      50,071.00 MAD
+  demo-karim@example.com   wallet 6      37,130.00 MAD
+Password for all of them: demo-password-123
 ```
 
 Your wallet numbers will differ. Then, in [Swagger](http://localhost:8000/docs):
 
 1. Click **Authorize**, enter `demo-ali@example.com` and `demo-password-123`, then
    **Authorize** again.
-2. `GET /wallets` shows Ali's wallet and balance, in centimes (`462550`); `GET /wallets/{wallet_id}/history`
-   shows a deposit and three transfers.
+2. `GET /wallets` shows Ali's wallet and balance, in centimes (`3010375`); `GET /wallets/{wallet_id}/history`
+   shows his salaries and payments, each with a note and the other person's short name ("Sara B.").
 3. `POST /transfers` with an `Idempotency-Key` (any UUID) sends money to Sara's wallet.
    Send it again with the same key: same answer, no second payment.
 4. Try Sara's wallet id in `GET /wallets/{wallet_id}`: 404, because it isn't Ali's.
 
 The seed refuses to run when `APP_ENV=production`, since the demo password is public.
-Running it twice changes nothing.
+Running it twice changes nothing. The payments go through the normal services, so they
+have real ledger entries; only their dates are set in the past, through a parameter no
+API route accepts. A fixed random seed gives the same history on every machine. If you
+seeded an older version, `docker compose down -v` deletes the local data so you can seed
+again.
 
 ![The Swagger page listing all endpoints](docs/images/swagger.png)
 
 ## Web app
 
-A small React app on top of the API: log in (with the 2FA code step), see the balance
-and the ledger with a running balance, send money, turn two-factor login on or off
-(scan a QR code, then confirm with a first code), change the password, and, for admins, review fraud alerts.
+A React app on top of the API, laid out like a banking app:
+
+- **Home:** the balance with a 30-day chart, a button that hides every amount, this
+  month's totals, and the activity feed with search, filters and a CSV statement. Each
+  movement opens a details panel with a receipt you can print or save as PDF.
+- **Send money in three steps:** details (with recent payees and an optional note), a
+  review that shows whose wallet the number belongs to ("Sara B."), then a confirmation.
+- **Security:** your name, two-factor login (scan a QR code, confirm with a first code),
+  password change, and your recent sign-ins from the audit log, with failed ones flagged.
+- **Admins** review fraud alerts. Light and dark themes; it works on a phone too.
 It needs [Node.js](https://nodejs.org/) 22.12 or later. With the API running:
 
 ```powershell
@@ -116,6 +131,11 @@ Open http://localhost:5173 and log in as `demo-ali@example.com`.
 - **Amounts are parsed as text into integer centimes**, never through floating point.
 - **The 2FA QR code is shown as an image** (`<img src="data:image/svg+xml,...">`), not
   inserted into the page, so any script inside the SVG can't run.
+- **The CSV statement can't run formulas.** Notes are typed by other people, so a cell
+  that starts with `=`, `+`, `-` or `@` gets an apostrophe in front, which spreadsheets
+  show as text (CSV injection, OWASP).
+- **The name check shows only "Sara B."**, never an email, and the API rate-limits it
+  per user so it can't be used to collect everyone's name.
 - The dev server forwards `/api` to the API, so the browser sees one origin and the API
   needs no CORS settings.
 
@@ -277,8 +297,8 @@ uv run pytest
 
 | Tests | What they prove |
 | --- | --- |
-| 75 unit tests | Ledger entries, amount validation, password hashing, JWTs, TOTP, client IP, security headers, settings |
-| 117 integration tests, real PostgreSQL and Redis | Transfers, idempotency, ownership (404 on others' wallets), 2FA, sessions and token reuse, lockout, rate limits, audit log, fraud alerts, admin routes, demo seed |
+| 81 unit tests | Ledger entries, amount validation, password hashing, JWTs, TOTP, short names, client IP, security headers, settings |
+| 134 integration tests, real PostgreSQL and Redis | Transfers and notes, idempotency, ownership (404 on others' wallets), the recipient name check, 2FA, sessions and token reuse, lockout, rate limits, audit log and sign-in activity, fraud alerts, admin routes, demo seed |
 | Concurrency tests | 200 transfers at once from one wallet never overdraw; 200 opposite transfers never deadlock; one key sent 20 times at once pays once |
 | Property test | Random deposits and transfers: the ledger always sums to what was deposited |
 

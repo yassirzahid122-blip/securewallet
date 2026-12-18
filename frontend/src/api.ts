@@ -120,6 +120,14 @@ export class Api {
   disableTwoFactor = (password: string, code: string) =>
     this.request<void>("POST", "/auth/2fa/disable", { json: { password, code } });
 
+  /** The API ends every session after a password change, so this client forgets its tokens too. */
+  async changePassword(currentPassword: string, newPassword: string, code?: string): Promise<void> {
+    await this.request<void>("POST", "/auth/password", {
+      json: { current_password: currentPassword, new_password: newPassword, code: code || null },
+    });
+    this.tokens = null;
+  }
+
   alerts = (status: "open" | "reviewed") =>
     this.request<Alert[]>("GET", `/admin/alerts?status=${status}`);
   reviewAlert = (id: number, resolution: "confirmed" | "dismissed", freezeWallet: boolean) =>

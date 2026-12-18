@@ -83,7 +83,17 @@ export function App({ api: given }: { api?: Api }) {
       </aside>
       <main>
         {view === "wallet" && <WalletPage api={api} user={user} onOpenSecurity={() => setView("security")} />}
-        {view === "security" && <SecurityPage api={api} user={user} onChanged={setUser} />}
+        {view === "security" && (
+          <SecurityPage
+            api={api}
+            user={user}
+            onChanged={setUser}
+            onPasswordChanged={() => {
+              setUser(null);
+              setNotice("Password changed. Log in again with your new password.");
+            }}
+          />
+        )}
         {view === "admin" && <AdminPage api={api} />}
       </main>
     </div>

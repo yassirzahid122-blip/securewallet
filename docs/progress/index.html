@@ -110,9 +110,9 @@ footer{color:var(--soft);font-size:14px}
    <p class="verdict">Phase 6 is done, and with it every phase in the plan: a small React app logs in with 2FA, shows the balance next to the ledger it comes from, sends money without double charges, and lets an admin review fraud alerts.</p>
    <div class="figs">
     <div><b>7 of 7</b><span>phases done</span></div>
-    <div><b>229</b><span>tests passing</span></div>
+    <div><b>233</b><span>tests passing</span></div>
     <div><b>0</b><span>centimes lost under load</span></div>
-    <div><b>44</b><span>commits pushed</span></div>
+    <div><b>47</b><span>commits pushed</span></div>
    </div>
   </div>
 
@@ -515,7 +515,7 @@ const data={
  "checks": [
   [
    "npm test (Vitest)",
-   "37 passed: money parsing, the API client, login, the send form, the ledger, the admin page"
+   "41 passed: money parsing, the API client, login, the send form, the ledger, the admin page, the 2FA setup page"
   ],
   [
    "npm run typecheck and build",
@@ -540,7 +540,7 @@ const data={
  ],
  "notes": [
   "Reloading the page logs you out: tokens are kept in memory on purpose (see below).",
-  "There's no screen to turn on 2FA yet. Use <code>/auth/2fa/setup</code> and <code>/auth/2fa/enable</code> in Swagger; the app then asks for a code on large transfers and at login.",
+  "<b>Added after the phase:</b> a Security page to turn 2FA on (QR code and typed key, then a first code) and off (password and code). Tried in the browser with the demo user Sara, who has it off again. Building it found a client bug: a wrong code got a 401, the client took it for an expired token, refreshed and sent the code again. It now refreshes only on <code>invalid_token</code>.",
   "The app runs with the Vite dev server. It isn't in Docker Compose or the production image, since nothing is hosted.",
   "To check the admin page, I made a local test admin, <code>admin-ui@example.com</code>, with 2FA on, and its secret is only in a scratch file. Six 1.00 MAD transfers by the demo user raised an alert for it. All of this is in the dev database only.",
   "I didn't confirm-and-freeze in the browser, so the demo wallet stays usable. That button is covered by a test."

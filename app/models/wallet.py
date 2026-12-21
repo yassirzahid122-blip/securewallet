@@ -75,7 +75,7 @@ class Transfer(Base):
     __table_args__ = (
         CheckConstraint("amount > 0", name="amount_positive"),
         CheckConstraint("from_wallet_id <> to_wallet_id", name="different_wallets"),
-        CheckConstraint("kind IN ('deposit', 'transfer')", name="kind"),
+        CheckConstraint("kind IN ('deposit', 'transfer', 'card')", name="kind"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

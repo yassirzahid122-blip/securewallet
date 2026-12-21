@@ -4,6 +4,7 @@ Every model module is imported here, so that Alembic sees all tables through Bas
 """
 
 from app.models.audit import AuditEntry
+from app.models.card import Card
 from app.models.check import Check
 from app.models.fraud import FraudAlert
 from app.models.idempotency import IdempotencyKey
@@ -16,6 +17,7 @@ from app.models.wallet import LedgerEntry, Transfer, Wallet
 
 __all__ = [
     "AuditEntry",
+    "Card",
     "Check",
     "FraudAlert",
     "IdempotencyKey",

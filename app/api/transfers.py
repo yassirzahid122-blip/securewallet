@@ -15,7 +15,7 @@ from app.services import idempotency, transfers, wallets
 router = APIRouter(prefix="/transfers", tags=["transfers"])
 
 
-def _mad(centimes: int) -> str:
+def mad(centimes: int) -> str:
     # Integer arithmetic for display too: no float ever touches an amount.
     return f"{centimes // 100:,}.{centimes % 100:02d} MAD"
 
@@ -38,8 +38,8 @@ def transfer_error(error: Exception) -> ApiError:
         return ApiError(
             status.HTTP_409_CONFLICT,
             "daily_limit_exceeded",
-            f"This account can send {_mad(error.remaining)} more to other people today "
-            f"(its limit is {_mad(error.limit)} in 24 hours)",
+            f"This account can send {mad(error.remaining)} more to other people today "
+            f"(its limit is {mad(error.limit)} in 24 hours)",
         )
     if isinstance(error, transfers.SameWalletError):
         return ApiError(

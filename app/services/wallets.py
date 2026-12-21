@@ -66,7 +66,7 @@ def _view(session: Session, wallet: Wallet) -> WalletView:
 class HistoryItem:
     entry_id: int
     transfer_id: int
-    kind: str  # "deposit", "transfer_in" or "transfer_out"
+    kind: str  # "deposit", "transfer_in", "transfer_out" or "card_payment"
     amount: int  # signed centimes
     counterparty_wallet_id: int | None
     note: str | None
@@ -207,6 +207,8 @@ def history(
     ):
         if kind == "deposit":
             label, counterparty = "deposit", None
+        elif kind == "card":
+            label, counterparty = "card_payment", None  # the shop is in the note
         elif amount < 0:
             label, counterparty = "transfer_out", to_id
         else:

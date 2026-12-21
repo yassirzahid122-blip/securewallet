@@ -9,6 +9,7 @@ import { Icon, type IconName } from "./Icon";
 import { balanceSeries, counterpartyLabel, type LedgerRow, monthTotals, withRunningBalance } from "./ledger";
 import { TransactionPanel } from "./TransactionPanel";
 import { usePrivacy, useToast } from "./ui";
+import { useLiveVersion } from "./live";
 
 type Props = { api: Api; user: User; go: Go };
 
@@ -41,9 +42,11 @@ export function DashboardPage({ api, user, go }: Props) {
     }
   }, [api]);
 
+  // Live updates (money in, a check reviewed, an answer) reload what this page shows.
+  const liveVersion = useLiveVersion();
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, liveVersion]);
 
   const names = useMemo(
     () => new Map((data?.accounts ?? []).map((account) => [account.id, accountName(account)])),

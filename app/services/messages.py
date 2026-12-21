@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models import Message, User
 from app.security import audit
+from app.services import events
 
 
 class CustomerNotFoundError(Exception):
@@ -41,7 +42,9 @@ def answer(session: Session, admin_id: int, customer_id: int, body: str) -> Mess
     customer = session.get(User, customer_id)
     if customer is None or customer.is_admin:
         raise CustomerNotFoundError
-    return write(session, customer_id, admin_id, body, from_bank=True)
+    message = write(session, customer_id, admin_id, body, from_bank=True)
+    events.notify(customer_id, "message_answered", message_id=message.id)
+    return message
 
 
 def conversation(session: Session, customer_id: int, limit: int = 100) -> list[Message]:

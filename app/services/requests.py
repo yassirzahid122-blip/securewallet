@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.models import MoneyRequest, Transfer, User
 from app.repositories import wallets as wallet_repo
 from app.security import audit
-from app.services import people, transfers, wallets
+from app.services import events, people, transfers, wallets
 
 # Pending requests one customer may have out at once, so nobody can flood others with them.
 MAX_PENDING = 20
@@ -90,7 +90,11 @@ def create(
         session, "request.created", requester_id, {"request_id": request.id, "amount": amount}
     )
     session.commit()
-    return _views(session, [request])[0]
+    view = _views(session, [request])[0]
+    events.notify(
+        request.payer_id, "request_received", amount=amount, name=view.requester_name, note=note
+    )
+    return view
 
 
 def list_for_user(session: Session, user_id: int, limit: int = 50) -> list[RequestView]:
@@ -140,8 +144,17 @@ def pay(session: Session, payer_id: int, request_id: int, from_wallet_id: int) -
         request.amount,
         before_commit=settle,
         note=request.note,
+        notify_recipient=False,  # "request paid" below says it better than "money received"
     )
-    return _views(session, [request])[0]
+    view = _views(session, [request])[0]
+    events.notify(
+        request.requester_id,
+        "request_paid",
+        amount=request.amount,
+        name=view.payer_name,
+        wallet_id=request.to_wallet_id,
+    )
+    return view
 
 
 def _close(session: Session, user_id: int, request_id: int, role: str, status: str) -> RequestView:

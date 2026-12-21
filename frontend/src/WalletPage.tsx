@@ -20,6 +20,7 @@ import {
 } from "./ledger";
 import { TransactionPanel } from "./TransactionPanel";
 import { usePrivacy, useToast } from "./ui";
+import { useLiveVersion } from "./live";
 
 type Props = { api: Api; walletId: number; go: Go };
 
@@ -55,9 +56,11 @@ export function WalletPage({ api, walletId, go }: Props) {
     }
   }, [api, walletId]);
 
+  // Live updates (money in, a check reviewed, an answer) reload what this page shows.
+  const liveVersion = useLiveVersion();
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, liveVersion]);
 
   const own = useMemo(() => new Map(accounts.map((account) => [account.id, accountName(account)])), [accounts]);
   const rows = useMemo(() => withRunningBalance(history, wallet?.balance ?? 0), [history, wallet]);

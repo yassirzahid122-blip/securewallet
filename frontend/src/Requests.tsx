@@ -7,6 +7,7 @@ import { Icon } from "./Icon";
 import { formatMad, parseAmount } from "./money";
 import type { PaymentsData } from "./PaymentsPage";
 import { useToast } from "./ui";
+import { useLiveVersion } from "./live";
 
 const STATUS: Record<MoneyRequest["status"], { label: string; tone: string }> = {
   pending: { label: "Waiting", tone: "warn" },
@@ -32,9 +33,11 @@ export function Requests({ api, accounts, payees }: PaymentsData) {
     }
   }, [api]);
 
+  // Live updates (money in, a check reviewed, an answer) reload what this page shows.
+  const liveVersion = useLiveVersion();
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, liveVersion]);
 
   const active = accounts.filter((account) => account.status === "active");
   const incoming = requests?.filter((r) => r.direction === "incoming" && r.status === "pending") ?? [];

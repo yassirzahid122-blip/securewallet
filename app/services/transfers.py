@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.models import Transfer
 from app.repositories import wallets as wallet_repo
 from app.security import audit
-from app.services import fraud, wallets
+from app.services import events, fraud, people, wallets
 from app.services.ledger import record_movement
 
 log = logging.getLogger(__name__)
@@ -47,6 +47,7 @@ def transfer(
     before_commit: Callable[[Transfer], None] | None = None,
     note: str | None = None,
     at: datetime | None = None,  # demo seed only, see record_movement
+    notify_recipient: bool = True,
 ) -> Transfer:
     """Move `amount` centimes from one of the user's wallets to another user wallet.
 
@@ -117,6 +118,18 @@ def transfer(
         raise
 
     session.commit()  # saves everything and releases the locks
+
+    # Only now that the money has really moved: tell the other person's open pages. Not
+    # for your own accounts, and not for the demo seed's backdated history.
+    if notify_recipient and at is None and destination.user_id not in (None, user_id):
+        events.notify(
+            destination.user_id,
+            "money_received",
+            amount=amount,
+            name=people.names_for_users(session, [user_id]).get(user_id),
+            wallet_id=destination.id,
+            note=note,
+        )
 
     # After the commit, in a transaction of its own: the money has moved either way, so a
     # bug or a slow query in the fraud rules must never undo or fail a payment.

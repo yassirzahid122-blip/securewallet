@@ -6,6 +6,7 @@ import type { Go } from "./App";
 import { findTopic, type HelpTarget, type HelpTopic, SUGGESTED, TOPICS } from "./help";
 import { Icon } from "./Icon";
 import { useToast } from "./ui";
+import { useLiveVersion } from "./live";
 
 type Tab = "help" | "messages";
 type Props = { api: Api; user: User; tab?: Tab; draft?: string; go: Go };
@@ -191,9 +192,11 @@ function Messages({ api, draft }: { api: Api; draft: string }) {
     }
   }, [api]);
 
+  // Live updates (money in, a check reviewed, an answer) reload what this page shows.
+  const liveVersion = useLiveVersion();
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, liveVersion]);
 
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "nearest" });

@@ -6,6 +6,7 @@ import { type Api, ApiError, type Check, type Wallet } from "./api";
 import { Icon } from "./Icon";
 import { formatMad, parseAmount } from "./money";
 import { useToast } from "./ui";
+import { useLiveVersion } from "./live";
 
 type Props = { api: Api; to?: number };
 
@@ -39,9 +40,11 @@ export function DepositPage({ api, to }: Props) {
     }
   }, [api]);
 
+  // Live updates (money in, a check reviewed, an answer) reload what this page shows.
+  const liveVersion = useLiveVersion();
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, liveVersion]);
 
   function choose(side: Side) {
     return (event: ChangeEvent<HTMLInputElement>) => {

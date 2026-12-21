@@ -23,7 +23,7 @@ from sqlalchemy.orm import Session, undefer
 from app.models import Check
 from app.repositories import wallets as wallet_repo
 from app.security import audit
-from app.services import wallets
+from app.services import events, wallets
 from app.services.ledger import record_movement
 
 log = logging.getLogger(__name__)
@@ -186,6 +186,9 @@ def approve(session: Session, admin_id: int, check_id: int) -> Check:
         {"check_id": check.id, "transfer_id": movement.id, "amount": check.amount},
     )
     session.commit()  # the deposit, its two ledger entries and the new status, together
+    events.notify(
+        check.user_id, "check_approved", amount=check.amount, check_id=check.id, wallet_id=wallet.id
+    )
     return check
 
 
@@ -203,4 +206,5 @@ def reject(session: Session, admin_id: int, check_id: int, reason: str) -> Check
     check.reviewed_by = admin_id
     audit.record(session, "check.rejected", admin_id, {"check_id": check.id, "reason": reason})
     session.commit()
+    events.notify(check.user_id, "check_rejected", amount=check.amount, check_id=check.id)
     return check

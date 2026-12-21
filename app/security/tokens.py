@@ -38,6 +38,8 @@ class AccessClaims:
     # Must equal the user's token_version. Raising that number in the database (password
     # change, stolen refresh token) makes every access token issued before it invalid.
     token_version: int
+    # When the token stops working (the "exp" claim). The live event stream closes then.
+    expires_at: datetime | None = None
 
     @property
     def used_two_factor(self) -> bool:
@@ -101,7 +103,12 @@ def decode_access_token(token: str) -> AccessClaims:
     version = payload.get("ver", 0)
     if not isinstance(version, int):
         raise InvalidTokenError("bad version")
-    return AccessClaims(user_id=_user_id(payload), amr=tuple(amr), token_version=version)
+    return AccessClaims(
+        user_id=_user_id(payload),
+        amr=tuple(amr),
+        token_version=version,
+        expires_at=datetime.fromtimestamp(payload["exp"], UTC),
+    )
 
 
 def create_mfa_token(user_id: int, now: datetime | None = None) -> str:

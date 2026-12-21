@@ -8,6 +8,7 @@ import { DepositPage } from "./DepositPage";
 import { CardsPage } from "./CardsPage";
 import { HelpPage } from "./HelpPage";
 import { Icon, type IconName } from "./Icon";
+import { Bell, LiveProvider, useLiveNotices } from "./live";
 import { LoginPage } from "./LoginPage";
 import { InsightsPage } from "./InsightsPage";
 import { initials } from "./names";
@@ -59,6 +60,7 @@ function Screens({ api: given }: { api?: Api }) {
       }),
     [given],
   );
+  const live = useLiveNotices(api, user !== null);
 
   useEffect(() => {
     let current = true;
@@ -133,6 +135,7 @@ function Screens({ api: given }: { api?: Api }) {
           </span>
           <span className="brand-name">{BANK_NAME}</span>
         </span>
+        <Bell notices={live.notices} go={go} />
         <nav aria-label="Pages" className="nav">
           {pages.map((item) => (
             <button
@@ -172,6 +175,7 @@ function Screens({ api: given }: { api?: Api }) {
         </div>
         <p className="demo-tag">Demo bank, no real money</p>
       </aside>
+      <LiveProvider value={live.version}>
       <main>
         {view.page === "dashboard" && <DashboardPage api={api} user={user} go={go} />}
         {view.page === "account" && <WalletPage key={view.id} api={api} walletId={view.id} go={go} />}
@@ -203,6 +207,7 @@ function Screens({ api: given }: { api?: Api }) {
         )}
         {view.page === "admin" && <AdminPage api={api} />}
       </main>
+      </LiveProvider>
     </div>
   );
 }

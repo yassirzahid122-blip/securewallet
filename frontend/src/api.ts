@@ -77,6 +77,17 @@ export type Insights = {
   money_out: number;
   categories: { name: string; amount: number; count: number }[];
 };
+/** Something that happened to you, sent live by the API. The app writes its text. */
+export type Notice = {
+  kind: "money_received" | "request_received" | "request_paid" | "check_approved" | "check_rejected" | "message_answered";
+  at: string;
+  amount?: number;
+  name?: string | null;
+  note?: string | null;
+  wallet_id?: number;
+  check_id?: number;
+  message_id?: number;
+};
 export type CheckStatus = "pending" | "approved" | "rejected";
 export type Check = {
   id: number;
@@ -158,6 +169,7 @@ type RequestOptions = {
   form?: Record<string, string>;
   headers?: Record<string, string>;
   auth?: boolean;
+  signal?: AbortSignal;
 };
 
 export class Api {
@@ -275,6 +287,35 @@ export class Api {
       headers: { "Idempotency-Key": key },
     });
 
+  notifications = () => this.request<Notice[]>("GET", "/notifications");
+
+  /**
+   * Reads the live event stream until it ends (its token expired, the line dropped) or
+   * `signal` aborts. The caller opens it again: each time with the current token.
+   *
+   * fetch, not EventSource: EventSource can't send an Authorization header, and putting
+   * the token in the URL would leave it in server logs and the browser history.
+   */
+  async listen(onNotice: (notice: Notice) => void, signal: AbortSignal): Promise<void> {
+    let response = await this.send("GET", "/events", { signal });
+    if (response.status === 401 && this.accessToken && (await isTokenError(response)) && (await this.refresh())) {
+      response = await this.send("GET", "/events", { signal });
+    }
+    if (!response.ok || !response.body) {
+      await this.read(response);
+      return;
+    }
+    const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+    let buffer = "";
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return;
+      const parsed = parseEvents(buffer + value);
+      buffer = parsed.rest;
+      parsed.data.forEach((data) => onNotice(JSON.parse(data) as Notice));
+    }
+  }
+
   insights = (month: string) => this.request<Insights>("GET", `/insights?month=${month}`);
 
   depositCheck = (walletId: number, amount: number, front: Blob, back: Blob) => {
@@ -367,7 +408,7 @@ export class Api {
     if (options.auth !== false && this.accessToken) {
       headers.Authorization = `Bearer ${this.accessToken}`;
     }
-    return this.fetchImpl(this.base + path, { method, headers, body });
+    return this.fetchImpl(this.base + path, { method, headers, body, signal: options.signal });
   }
 
   private refresh(): Promise<boolean> {
@@ -396,6 +437,26 @@ export class Api {
     }
     return body as T;
   }
+}
+
+/**
+ * Splits Server-Sent Events text into the `data` of each complete event. An event ends
+ * with a blank line; an unfinished one comes back as `rest`, to join the next chunk.
+ * Comment lines (": keep-alive") and other fields are skipped.
+ */
+export function parseEvents(text: string): { data: string[]; rest: string } {
+  const blocks = text.replace(/\r\n/g, "\n").split("\n\n");
+  const rest = blocks.pop() ?? "";
+  const data = blocks
+    .map((block) =>
+      block
+        .split("\n")
+        .filter((line) => line.startsWith("data:"))
+        .map((line) => line.slice(5).replace(/^ /, ""))
+        .join("\n"),
+    )
+    .filter((joined) => joined !== "");
+  return { data, rest };
 }
 
 /**

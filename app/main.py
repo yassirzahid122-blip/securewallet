@@ -6,6 +6,7 @@ from app.api import (
     cards,
     checks,
     errors,
+    events,
     health,
     insights,
     messages,
@@ -42,6 +43,7 @@ def create_app() -> FastAPI:
     app.include_router(requests.router)
     app.include_router(cards.router)
     app.include_router(insights.router)
+    app.include_router(events.router)
     app.include_router(admin.router)
     return app
 

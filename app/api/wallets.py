@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 
 from app.api.deps import CurrentUser, SessionDep
 from app.api.errors import ApiError
@@ -16,7 +16,7 @@ from app.schemas.wallets import (
     WalletCreate,
     WalletOut,
 )
-from app.services import idempotency, wallets
+from app.services import idempotency, statements, wallets
 from app.services.wallets import WalletView
 
 router = APIRouter(prefix="/wallets", tags=["wallets"])
@@ -156,6 +156,32 @@ def deposit(
         raise ApiError(
             status.HTTP_409_CONFLICT, "wallet_not_active", "Wallet is not active"
         ) from None
+
+
+@router.get(
+    "/{wallet_id}/statement",
+    response_class=Response,
+    responses={200: {"content": {"application/pdf": {}}}},
+)
+def statement(
+    wallet_id: int,
+    user: CurrentUser,
+    session: SessionDep,
+    month: Annotated[str, Query(pattern=r"^20[0-9]{2}-(0[1-9]|1[0-2])$", description="YYYY-MM")],
+) -> Response:
+    """A PDF statement of one month: opening balance, every movement, closing balance."""
+    try:
+        built = statements.build(session, user.id, wallet_id, month)
+    except wallets.WalletNotFoundError:
+        raise _not_found() from None
+    return Response(
+        statements.render(built),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="atlas-{wallet_id:04d}-{month}.pdf"',
+            "Cache-Control": "no-store",  # bank statements stay out of shared caches
+        },
+    )
 
 
 @router.get("/{wallet_id}/history")

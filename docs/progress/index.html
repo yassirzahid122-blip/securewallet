@@ -107,12 +107,12 @@ footer{color:var(--soft);font-size:14px}
   <div>
    <h1>SecureWallet progress</h1>
    <p class="meta">Python wallet and payments API · updated Dec 21, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
-   <p class="verdict">Phase 8 added the money features a real bank app has: a daily sending limit, saved payees, scheduled transfers paid by a worker, money requests, savings goals, virtual debit cards, spending insights and monthly PDF statements, each safe when two things happen at once.</p>
+   <p class="verdict">Phase 9 made it run like a platform: a reload keeps you logged in while scripts still can't read the session, a check approval reaches the customer's open page in under 2 seconds, support staff answer messages without touching money, Grafana shows what the API is doing, and a real browser runs the whole story in CI.</p>
    <div class="figs">
-    <div><b>9 of 11</b><span>phases done</span></div>
-    <div><b>426</b><span>tests passing</span></div>
+    <div><b>10 of 11</b><span>phases done</span></div>
+    <div><b>471</b><span>tests passing</span></div>
     <div><b>0</b><span>centimes lost under load</span></div>
-    <div><b>87</b><span>commits pushed</span></div>
+    <div><b>94</b><span>commits pushed</span></div>
    </div>
   </div>
 
@@ -132,6 +132,40 @@ footer{color:var(--soft);font-size:14px}
 
 <main class="band" style="padding-top:0">
  <div class="wrap">
+
+ <section class="panel" id="phase-9">
+  <div class="head">
+   <h2>Phase 9 · Platform</h2>
+   <span class="tag">Done Dec 21, 2026</span>
+  </div>
+  <p><b>Done when</b> a reload keeps the session, a check approval reaches the customer's open page within 2 seconds without a refresh, support gets 403 on check and fraud routes, and the end-to-end tests pass in CI. <b>Result:</b> all four hold. The Playwright test reloads, approves a check as an admin and waits at most 2 seconds for it on Ali's page; it passes locally and in CI run <a href="https://github.com/yassirzahid122-blip/securewallet/actions/runs/50797311951">50797311951</a>. Support gets 403 on all 10 admin-only routes. 336 API tests and 134 web tests pass.</p>
+
+  <h3>What was built</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-9"></tbody></table></div>
+
+  <h3>Used by hand, in the browser</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Step</th><th>What happened</th></tr></thead><tbody id="live-9"></tbody></table></div>
+
+  <div class="cols">
+   <div>
+    <h3>Checks that passed</h3>
+    <ul class="checks" id="checks-9"></ul>
+   </div>
+   <div>
+    <h3>Try it yourself</h3>
+    <div class="copy"><span style="color:var(--soft);font-size:14px">Rebuild, update the database, open the web app</span><button class="cp" data-for="cmd9" type="button">Copy</button></div>
+<pre id="cmd9">docker compose up -d --build
+docker compose exec api alembic upgrade head
+npm --prefix frontend run dev</pre>
+    <p style="margin-top:12px;font-size:15px;color:var(--soft)">Log in as <code>demo-ali@example.com</code> with <code>demo-password-123</code> and reload: you stay in. Log in as Sara in a private window and send Ali 50 MAD: his bell counts it at once. Grafana is at http://localhost:3000.</p>
+    <h3>Things to know</h3>
+    <ul class="notes" id="notes-9"></ul>
+   </div>
+  </div>
+
+  <h3>Be ready to explain</h3>
+  <dl id="explain-9"></dl>
+ </section>
 
  <section class="panel" id="phase-8">
   <div class="head">
@@ -521,11 +555,54 @@ const repo='https://github.com/yassirzahid122-blip/securewallet/commit/';
 const phases=[
  ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","done"],["3","Security","done"],
  ["4","Delivery","done"],["5","Documentation","done"],["6","Frontend (optional)","done"],["7","Banking features","done"],
- ["8","Money features","done"],["9","Platform","next"],["10","Polish and delivery",""]];
+ ["8","Money features","done"],["9","Platform","done"],["10","Polish and delivery","next"]];
 document.getElementById('track').innerHTML=phases.map(([n,t,s])=>
  `<a href="${s==='done'?'#phase-'+n:'#track'}" class="${s}"><span class="n">Phase ${n}</span><span class="t">${t}</span><span class="s">${s==='done'?'Done':s==='next'?'Up next':'Not started'}</span><div class="bar"></div></a>`).join('');
 
 const data={
+ "9":{
+  tasks:[
+   ["Session cookie","With the header X-Session-Cookie, the refresh token goes in an HttpOnly, Secure, SameSite=Strict cookie scoped to /auth, never in the body. The web app resumes on load and refreshes under a Web Lock, so two tabs never spend one token. API clients without the header work as before.","f7f1cd5"],
+   ["Live updates and the bell","After the commit, money received, requests, check reviews and bank answers go to the user's Redis channel and the latest 20 are kept. GET /events streams them (Server-Sent Events) until the token expires. The web app shows a toast, reloads the open page and counts unread notices on a bell.","141fda8"],
+   ["Support role","Migration 0021 adds role support. Messages sit on their own router for support or admin; checks, fraud alerts, freezing, limits and the audit log stay admin-only. Both need 2FA. New CLI command make-support, and a Bank support page with messages only.","1dc2801"],
+   ["Prometheus and Grafana","GET /metrics (only when METRICS_ENABLED) with requests and latency per route template, money moved in centimes, checks reviewed, fraud alerts, security events and open streams. Compose starts Prometheus and Grafana with a ready dashboard, on localhost only.","34a97c3"],
+   ["Playwright in CI","A real Chromium logs in, reloads, sends money, deposits a check, approves it as an admin with a 2FA code, and checks Ali's open page within 2 seconds. A new CI job runs it with PostgreSQL and Redis; deploy waits for it.","f228ae3"],
+   ["A flaky test, fixed","The first CI run failed one rate-limit test: limits count per clock minute, and the test crossed into the next minute halfway through. Four tests now hold the limiter's clock inside one minute.","10cd532"]],
+  live:[
+   ["Reload","Logged in as Ali, reloaded: still on the dashboard, and document.cookie was empty, so page scripts can't see the session. After Log out and a reload, the login page."],
+   ["Money arrives live","Sara sent Ali 75.00 MAD from outside the browser. Within a second his bell read \"Notifications, 1 new\" and showed \"Sara B. sent you 75.00 MAD\". Fixed: the panel slid under the balance card."],
+   ["Grafana","The dashboard showed requests by route template, 150.00 MAD moved, a velocity fraud alert and two failed logins. Fixed: a made-up unit printed as \"currencyMAD\", \"No data\" instead of 0% errors, an estimated 155.84 MAD where 150.00 had moved, and first events missing from the graphs."],
+   ["Preview server","Its auto-reload hung on Windows and kept serving the old code (404 on /events). Restarted without reload."]],
+  checks:[
+   ["Playwright, whole story","Passed in 12 s locally, twice on the same database, and in CI"],
+   ["Check approval to the open page","Under 2 seconds, in the API test (SSE over a real server) and in the browser test"],
+   ["Support on 10 admin-only routes","403 forbidden on every one; 200 and 201 on messages; 403 two_factor_login_required without 2FA"],
+   ["Stream security","401 without a valid token, closes when its token expires, and only ever carries your own channel"],
+   ["Redis down","A payment still goes through: events are best-effort, the ledger is the record"],
+   ["uv run pytest","336 passed (102 unit, 234 integration)"],
+   ["npm --prefix frontend test","134 passed, and the production build succeeds"],
+   ["Ruff, mypy strict, Bandit, pip-audit, npm audit","All clean, 84 source files"],
+   ["Migration 0021","Upgraded, downgraded and upgraded again; alembic check finds nothing missing"]],
+  notes:[
+   "Docker Compose now also starts <code>prometheus</code> and <code>grafana</code>. Grafana opens on the SecureWallet dashboard without a login; editing needs its admin password, <code>GRAFANA_ADMIN_PASSWORD</code> in <code>.env</code> (Grafana's <code>admin</code> until you set it).",
+   "<code>.env.example</code> lists three new settings: <code>REFRESH_COOKIE_SECURE</code>, <code>METRICS_ENABLED</code> and <code>GRAFANA_ADMIN_PASSWORD</code>. Your <code>.env</code> works unchanged.",
+   "To make someone support staff: <code>docker compose exec api python -m app.cli make-support someone@example.com</code>. They need 2FA, like admins.",
+   "The end-to-end test runs against an API on its own database (steps in <code>frontend/e2e/README.md</code>), because it creates an admin with 2FA.",
+   "Phase 10 is next and last: Arabic and French, screenshots and a GIF, and the public release steps you do yourself."],
+  explain:[
+   ["Why move the refresh token into a cookie?","In memory it was lost on every reload; in localStorage any script injected into the page could steal it. An HttpOnly cookie survives the reload and no script can read it."],
+   ["Doesn't a cookie bring CSRF?","It's SameSite=Strict, so other sites can't make the browser send it, and the refresh call must carry a custom header, X-Session-Cookie, which a plain cross-site form can't add. The cookie is also scoped to /auth, so no other route ever receives it."],
+   ["Why a Web Lock around the refresh?","Each refresh rotates the token, and using an old one is treated as theft (every session ends). Two tabs refreshing at once would send the same cookie twice. The lock makes them take turns."],
+   ["Why Server-Sent Events and not WebSockets?","The updates only go one way, server to browser. SSE is plain HTTP, reconnects by itself and passes through proxies. WebSockets are for two-way traffic, which isn't needed here."],
+   ["Why publish after the commit?","An event sent before the commit could announce money that a rollback then cancels. After the commit, the money has really moved."],
+   ["What if Redis is down?","The payment still succeeds and only the live notice is lost. The database is the record; Redis errors are logged and never raised."],
+   ["How do you stop someone hearing another user's events?","The stream subscribes only to the channel named after the user id in the verified token. There is no parameter to choose a channel."],
+   ["Why does the stream end when the token expires?","The token is checked once, when the stream opens. Without an end, a stream could outlive a logout or a password change. The client reconnects with a fresh token."],
+   ["What is least privilege here?","Support staff need to answer messages, so that's all they can do. A stolen support login can't approve checks, unfreeze accounts or read the audit log."],
+   ["Why label metrics by route template?","/wallets/{wallet_id} is one series; the real paths would be one per wallet and grow without end, which slows Prometheus down (high cardinality)."],
+   ["Why start the counters at zero?","Prometheus computes increase() from the difference between samples. A series that first appears at 1 has no earlier sample, so the first fraud alert would be invisible."],
+   ["How does the test log in an admin with 2FA?","It computes the TOTP code itself (HMAC-SHA1 of the 30-second step, as an authenticator app does), using the next step's code because the current one was used to turn 2FA on and codes work once."]]
+ },
  "8":{
   tasks:[
    ["Daily sending limit","20,000 MAD to other people in any 24 hours, per account. Checked after the wallet lock, so parallel payments queue and can't pass it together. Moves between your own accounts don't count. Admins change it per account, and every change is audited.","5f073b8"],
@@ -1332,6 +1409,7 @@ for(const [n,d] of Object.entries(data)){
  document.getElementById('notes-'+n).innerHTML=d.notes.map(x=>`<li>${x}</li>`).join('');
  document.getElementById('explain-'+n).innerHTML=d.explain.map(([q,a])=>`<dt>${q}</dt><dd>${a}</dd>`).join('');
 }
+document.getElementById('live-9').innerHTML=data["9"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-8').innerHTML=data["8"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-7').innerHTML=data["7"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-6').innerHTML=data["6"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');

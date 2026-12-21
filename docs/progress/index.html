@@ -110,7 +110,7 @@ footer{color:var(--soft);font-size:14px}
    <p class="verdict">Phase 7 turned the web app into a demo bank, Atlas Savings &amp; Trust: several checking and savings accounts, transfers between them, mobile check deposits that an admin approves, and help with secure messages to the bank.</p>
    <div class="figs">
     <div><b>8 of 8</b><span>phases done</span></div>
-    <div><b>345</b><span>tests passing</span></div>
+    <div><b>343</b><span>tests passing</span></div>
     <div><b>0</b><span>centimes lost under load</span></div>
     <div><b>69</b><span>commits pushed</span></div>
    </div>
@@ -138,7 +138,7 @@ footer{color:var(--soft);font-size:14px}
    <h2>Phase 7 · Banking features</h2>
    <span class="tag">Done Dec 21, 2026</span>
   </div>
-  <p><b>Done when</b> tests show a check is credited once even when two admins approve it at the same moment, nobody can see another user's check photos or messages, a file that isn't a JPEG or PNG is refused, and the ledger still sums to the total deposited. <b>Result:</b> all four are covered by integration tests against real PostgreSQL; 241 API tests and 104 web tests pass, and CI run <a href="https://github.com/yassirzahid122-blip/securewallet/actions/runs/50772901495">50772901495</a> is green.</p>
+  <p><b>Done when</b> tests show a check is credited once even when two admins approve it at the same moment, nobody can see another user's check photos or messages, a file that isn't a JPEG or PNG is refused, and the ledger still sums to the total deposited. <b>Result:</b> all four are covered by integration tests against real PostgreSQL; 240 API tests and 103 web tests pass after the follow-up below, and CI run <a href="https://github.com/yassirzahid122-blip/securewallet/actions/runs/50772901495">50772901495</a> is green.</p>
 
   <h3>What was built</h3>
   <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-7"></tbody></table></div>
@@ -500,7 +500,8 @@ const data={
   ["Bank name in authenticator apps","The TOTP issuer is now Atlas Savings &amp; Trust.","48f23f2"],
   ["Web helpers","API client for accounts, checks (multipart upload, photos fetched with the token) and messages; help.ts with ready answers found by keywords.","3fb4139"],
   ["Web app as a bank","Dashboard, account pages, Transfer, Deposit a check, Help, Settings in place of the Security tab, and Bank admin with check reviews and an inbox.","5e6d6b5"],
-  ["Docs","README and screenshot for the demo bank; Phase 7 ticked.","990a098"]],
+  ["Docs","README and screenshot for the demo bank; Phase 7 ticked.","990a098"],
+  ["No 2FA for large transfers","At your request, transfers of 5,000 MAD or more no longer need a 2FA code. 2FA stays an option for logging in, and a large transfer from a new device still raises a fraud alert.","a0e3f34"]],
  "live":[
   ["Dashboard","Ali sees 31,728.50 MAD across Everyday and Emergency fund, a 30-day chart of the total, and 1 check of 1,250.00 MAD being reviewed."],
   ["Move to savings","500.00 MAD from Everyday to Emergency fund: the review step skipped the name check, then \"Money moved\" and both balances changed."],
@@ -508,15 +509,16 @@ const data={
   ["Help","\"when will my check clear?\" first got the how-to answer: fixed the keywords and added that question as a test. \"can I get a mortgage\" had no answer and became a message draft to the bank."],
   ["Phone, 375 px","All five tabs fit the bottom bar and nothing scrolls sideways. Fixed: the accounts list showed above the total card."]],
  "checks":[
-  ["uv run pytest","241 passed: 81 unit, 160 integration"],
+  ["uv run pytest","240 passed: 81 unit, 159 integration"],
   ["Two admins approve one check at once","8 parallel requests: one 200, seven 409, credited once, ledger sums to 0"],
   ["A script, a PDF and a broken PNG as photos","All refused with 422 bad_photo; GPS EXIF data removed from real photos"],
   ["Someone else's check photo or messages","404 and an empty list"],
-  ["Web app","104 Vitest tests, TypeScript strict, build 94 kB gzip, npm audit 0 vulnerabilities"],
+  ["Web app","103 Vitest tests, TypeScript strict, build 94 kB gzip, npm audit 0 vulnerabilities"],
   ["Ruff, mypy strict, Bandit, pip-audit","All clean"]],
  "notes":[
   "<b>Atlas Savings &amp; Trust is invented</b> and marked \"Demo bank, no real money\" on every page. The GitHub project is still SecureWallet.",
   "Your local database still has the old demo data (one account each). Reset and seed again to see savings accounts and a pending check.",
+  "Two-factor login is now optional and only protects logging in: no transfer amount needs a code any more.",
   "Help has no AI: its answers are written in <code>frontend/src/help.ts</code>, so they are always right about this bank's rules and cost nothing.",
   "To review checks, an admin must log in with a 2FA code: <code>python -m app.cli make-admin you@example.com</code>, turn 2FA on in Settings, log in again."],
  "explain":[

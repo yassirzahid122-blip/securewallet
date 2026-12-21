@@ -107,12 +107,12 @@ footer{color:var(--soft);font-size:14px}
   <div>
    <h1>SecureWallet progress</h1>
    <p class="meta">Python wallet and payments API · updated Dec 21, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
-   <p class="verdict">Phase 9 made it run like a platform: a reload keeps you logged in while scripts still can't read the session, a check approval reaches the customer's open page in under 2 seconds, support staff answer messages without touching money, Grafana shows what the API is doing, and a real browser runs the whole story in CI.</p>
+   <p class="verdict">Phase 10 finished it: the web app now speaks English, French and Arabic, right to left in Arabic with amounts written the local way, and the README shows every screen and a GIF of the whole story, made by a script so they can be redone. All 11 phases are done; the live demo was skipped by choice.</p>
    <div class="figs">
-    <div><b>10 of 11</b><span>phases done</span></div>
-    <div><b>471</b><span>tests passing</span></div>
+    <div><b>11 of 11</b><span>phases done</span></div>
+    <div><b>489</b><span>tests passing</span></div>
     <div><b>0</b><span>centimes lost under load</span></div>
-    <div><b>94</b><span>commits pushed</span></div>
+    <div><b>98</b><span>commits pushed</span></div>
    </div>
   </div>
 
@@ -132,6 +132,41 @@ footer{color:var(--soft);font-size:14px}
 
 <main class="band" style="padding-top:0">
  <div class="wrap">
+
+ <section class="panel" id="phase-10">
+  <div class="head">
+   <h2>Phase 10 · Polish and delivery</h2>
+   <span class="tag">Done Dec 21, 2026</span>
+  </div>
+  <p><b>Done when</b> the app works in Arabic (right to left) and French with English as the default, the README shows every screen and a demo GIF, and the release steps are listed. <b>Result:</b> all 674 texts are translated in both languages, and a test fails if one is missing. 22 screenshots and a 9-frame GIF are in the README, made by <code>npm run screenshots</code> in 1 minute. The live demo was skipped by choice; making the repo public and revoking the old tokens are yours to do. 336 API tests and 153 web tests pass.</p>
+
+  <img src="demo.gif" alt="The demo GIF from the README: Ali sends 250 MAD to Sara, deposits a check, the bank approves it, and his open page shows the news" style="width:100%;border:1px solid var(--hair);margin:8px 0 4px" onerror="this.remove()">
+
+  <h3>What was built</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-10"></tbody></table></div>
+
+  <h3>Used by hand, in the browser</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Step</th><th>What happened</th></tr></thead><tbody id="live-10"></tbody></table></div>
+
+  <div class="cols">
+   <div>
+    <h3>Checks that passed</h3>
+    <ul class="checks" id="checks-10"></ul>
+   </div>
+   <div>
+    <h3>Try it yourself</h3>
+    <div class="copy"><span style="color:var(--soft);font-size:14px">Install the new font, open the web app</span><button class="cp" data-for="cmd10" type="button">Copy</button></div>
+<pre id="cmd10">npm --prefix frontend install
+npm --prefix frontend run dev</pre>
+    <p style="margin-top:12px;font-size:15px;color:var(--soft)">Log in as <code>demo-ali@example.com</code> with <code>demo-password-123</code>, open Settings and pick Français or العربية. In Help, ask «متى يصل الشيك؟» or «frais de virement». The README on GitHub now opens with the GIF.</p>
+    <h3>Things to know</h3>
+    <ul class="notes" id="notes-10"></ul>
+   </div>
+  </div>
+
+  <h3>Be ready to explain</h3>
+  <dl id="explain-10"></dl>
+ </section>
 
  <section class="panel" id="phase-9">
   <div class="head">
@@ -555,11 +590,46 @@ const repo='https://github.com/yassirzahid122-blip/securewallet/commit/';
 const phases=[
  ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","done"],["3","Security","done"],
  ["4","Delivery","done"],["5","Documentation","done"],["6","Frontend (optional)","done"],["7","Banking features","done"],
- ["8","Money features","done"],["9","Platform","done"],["10","Polish and delivery","next"]];
+ ["8","Money features","done"],["9","Platform","done"],["10","Polish and delivery","done"]];
 document.getElementById('track').innerHTML=phases.map(([n,t,s])=>
  `<a href="${s==='done'?'#phase-'+n:'#track'}" class="${s}"><span class="n">Phase ${n}</span><span class="t">${t}</span><span class="s">${s==='done'?'Done':s==='next'?'Up next':'Not started'}</span><div class="bar"></div></a>`).join('');
 
 const data={
+ "10":{
+  tasks:[
+   ["French and Arabic","Every text goes through t(): the English sentence is the key, fr.ts and ar.ts hold the 674 translations. Plurals use Intl.PluralRules (Arabic has six forms), money and dates follow each locale, and a Language row in Settings remembers the choice. Arabic sets dir=\"rtl\": the layout uses logical CSS properties, so it mirrors by itself, and arrows flip. Help search works in all three languages, and the API's error messages are translated too.","496adab"],
+   ["Screenshots and a demo GIF","npm run screenshots walks a Playwright story over every screen, as a customer and as the bank admin, in Arabic, in dark mode and on a phone, and saves 22 pictures. A Python script turns 9 key moments into docs/images/demo.gif. The README gets the GIF on top, a gallery of the screens, the current test counts and the Phase 9 cookie note.","19480c8"],
+   ["Live demo, skipped","You chose not to host it: every free host asked for a card or a setup you didn't want. The GIF, the screenshots and the two-minute local setup show the app instead, and docs/deploy.md keeps the no-card plan.","69e5bfb"]],
+  live:[
+   ["Arabic","Login, dashboard, an account and Settings read right to left: menu on the right, back arrows pointing right, balance 31.438,50 MAD. Fixed: emails, codes and the seed-demo command were scrambled by the bidi algorithm; they are now isolated left to right."],
+   ["Arabic on a phone","Help answered the Arabic question about fees with the fees answer."],
+   ["French","Dashboard and transfer: 1 234,50 MAD, « 3 comptes », a thin space before « ? »."],
+   ["Screenshot run","The first runs showed leftovers from old test runs (four checks pending, three identical notices). It now runs on a fresh database of its own, with its own admin 2FA secret."]],
+  checks:[
+   ["Every key translated","The i18n test reads all source files and fails on a text missing in French or Arabic, a mismatched {placeholder}, an unused translation or a template literal"],
+   ["Plurals","fr: 1 compte, 3 comptes; ar: حساب واحد, حسابان, 3 حسابات, 11 حسابًا"],
+   ["Money formats","1,234,567.89 / 1 234 567,89 / 1.234.567,89 MAD, and amounts can be typed with . or ,"],
+   ["npm run screenshots","1 passed in 1.1 min: 22 screens and 9 frames; demo.gif 913 KB"],
+   ["uv run pytest","336 passed"],
+   ["npm --prefix frontend test","153 passed in 24 files; the build succeeds and npm audit finds 0 vulnerabilities"],
+   ["Ruff, mypy strict, Bandit, pip-audit","All clean, 84 source files"],
+   ["CI","Run <a href=\"https://github.com/yassirzahid122-blip/securewallet/actions/runs/50839631652\">50839631652</a> on the last push"]],
+  notes:[
+   "Run <code>npm --prefix frontend install</code> once: Arabic uses a new font, IBM Plex Sans Arabic.",
+   "The language is stored in this browser only (localStorage). English is the default.",
+   "To redo the pictures after changing a screen, follow \"The README's screenshots\" in <code>frontend/e2e/README.md</code>.",
+   "Still yours to do: revoke the Hugging Face token and change the Neon password that were pasted in chat, then make the repo public.",
+   "That was the last phase. The plan in PLAN.md is complete apart from the live demo you skipped."],
+  explain:[
+   ["Why is the English sentence the key?","A key like dashboard.title tells you nothing when you read the code; the sentence does. And when a translation is missing, the user still sees English instead of a raw key."],
+   ["How do you know nothing was left untranslated?","A test reads every source file, collects the texts passed to t(), tx(), tp() and msg(), and checks both dictionaries have each one with the same {placeholders}. A forgotten translation fails CI."],
+   ["Why msg() and not t() for constants?","A constant at the top of a file is built once, when the module loads, in whatever language was active then. msg() only marks the text for the test; t() translates it when it's shown, in the current language."],
+   ["Why are plurals hard in Arabic?","English has two forms; Arabic has six (zero, one, two, few, many, other). Intl.PluralRules picks the right form for a number, so the dictionary just lists them."],
+   ["How does the layout mirror?","The CSS uses logical properties (margin-inline-start rather than margin-left), so setting dir=rtl on the page flips everything. Only icons that point a direction, like arrows, need a class to flip."],
+   ["What went wrong with emails in Arabic?","The browser's bidi algorithm reorders mixed text, so demo-ali@example.com came out scrambled. Emails, codes and amounts are isolated as left-to-right runs (dir=ltr, bdi)."],
+   ["Why a script for screenshots?","Pictures taken by hand go stale after the first UI change. The script redoes all 22 in a minute, and it only passes if every screen actually works."],
+   ["Why a separate database for it?","Old test runs leave data behind, which would show up in the pictures, and the end-to-end test's admin 2FA secret must not be overwritten."]]
+ },
  "9":{
   tasks:[
    ["Session cookie","With the header X-Session-Cookie, the refresh token goes in an HttpOnly, Secure, SameSite=Strict cookie scoped to /auth, never in the body. The web app resumes on load and refreshes under a Web Lock, so two tabs never spend one token. API clients without the header work as before.","f7f1cd5"],
@@ -1409,6 +1479,7 @@ for(const [n,d] of Object.entries(data)){
  document.getElementById('notes-'+n).innerHTML=d.notes.map(x=>`<li>${x}</li>`).join('');
  document.getElementById('explain-'+n).innerHTML=d.explain.map(([q,a])=>`<dt>${q}</dt><dd>${a}</dd>`).join('');
 }
+document.getElementById('live-10').innerHTML=data["10"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-9').innerHTML=data["9"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-8').innerHTML=data["8"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-7').innerHTML=data["7"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');

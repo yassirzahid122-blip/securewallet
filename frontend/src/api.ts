@@ -22,6 +22,54 @@ export type Wallet = {
   status: string;
   created_at: string;
   balance: number;
+  /** The most it can send to other people in any 24 hours, and what it sent in the last 24. */
+  daily_limit: number;
+  sent_today: number;
+  /** A savings goal, if one is set. */
+  goal_amount: number | null;
+  goal_on: string | null;
+};
+export type Payee = { id: number; wallet_id: number; nickname: string; name: string | null; created_at: string };
+export type Frequency = "once" | "weekly" | "monthly";
+export type ScheduledRun = { run_on: string; status: "paid" | "failed"; transfer_id: number | null; error: string | null };
+export type Schedule = {
+  id: number;
+  from_wallet_id: number;
+  to_wallet_id: number;
+  amount: number;
+  note: string | null;
+  frequency: Frequency;
+  status: "active" | "completed" | "cancelled";
+  next_run_on: string | null;
+  created_at: string;
+  runs: ScheduledRun[];
+};
+export type MoneyRequest = {
+  id: number;
+  direction: "incoming" | "outgoing";
+  requester_name: string | null;
+  payer_name: string | null;
+  to_wallet_id: number;
+  amount: number;
+  note: string | null;
+  status: "pending" | "paid" | "declined" | "cancelled";
+  transfer_id: number | null;
+  created_at: string;
+  resolved_at: string | null;
+};
+export type Card = {
+  id: number;
+  wallet_id: number;
+  last4: string;
+  expires_on: string;
+  status: "active" | "frozen";
+  payment_limit: number | null;
+};
+export type Insights = {
+  month: string;
+  money_in: number;
+  money_out: number;
+  categories: { name: string; amount: number; count: number }[];
 };
 export type CheckStatus = "pending" | "approved" | "rejected";
 export type Check = {
@@ -55,7 +103,7 @@ export type Transfer = {
 export type HistoryItem = {
   entry_id: number;
   transfer_id: number;
-  kind: "deposit" | "transfer_in" | "transfer_out";
+  kind: "deposit" | "transfer_in" | "transfer_out" | "card_payment";
   amount: number;
   counterparty_wallet_id: number | null;
   /** The other person's short name ("Sara B."), if they set one. */
@@ -79,6 +127,11 @@ export type Alert = {
   reviewed_at: string | null;
   resolution: string | null;
 };
+
+/** What to tell the person when a call fails: the API's own message, or that it's unreachable. */
+export function problem(caught: unknown): string {
+  return caught instanceof ApiError ? caught.message : "Can't reach the server. Check your connection and try again.";
+}
 
 /** The most history the API gives in one page. The home screen loads one page. */
 export const HISTORY_LIMIT = 100;
@@ -165,6 +218,51 @@ export class Api {
     });
   }
 
+  setGoal = (walletId: number, amount: number, targetOn: string | null) =>
+    this.request<Wallet>("PUT", `/wallets/${walletId}/goal`, { json: { amount, target_on: targetOn } });
+  clearGoal = (walletId: number) => this.request<Wallet>("DELETE", `/wallets/${walletId}/goal`);
+  /** A month's PDF statement, made by the API from the ledger. `month` is "2026-12". */
+  statement = (walletId: number, month: string) => this.blob(`/wallets/${walletId}/statement?month=${month}`);
+
+  payees = () => this.request<Payee[]>("GET", "/payees");
+  addPayee = (walletId: number, nickname: string) =>
+    this.request<Payee>("POST", "/payees", { json: { wallet_id: walletId, nickname: nickname.trim() } });
+  renamePayee = (id: number, nickname: string) =>
+    this.request<Payee>("PATCH", `/payees/${id}`, { json: { nickname: nickname.trim() } });
+  removePayee = (id: number) => this.request<void>("DELETE", `/payees/${id}`);
+
+  schedules = () => this.request<Schedule[]>("GET", "/scheduled-transfers");
+  schedule = (from: number, to: number, amount: number, frequency: Frequency, startOn: string, note?: string) =>
+    this.request<Schedule>("POST", "/scheduled-transfers", {
+      json: { from_wallet_id: from, to_wallet_id: to, amount, frequency, start_on: startOn, note: note?.trim() || null },
+    });
+  cancelSchedule = (id: number) => this.request<Schedule>("POST", `/scheduled-transfers/${id}/cancel`);
+
+  requests = () => this.request<MoneyRequest[]>("GET", "/requests");
+  askForMoney = (to: number, payer: number, amount: number, note?: string) =>
+    this.request<MoneyRequest>("POST", "/requests", {
+      json: { to_wallet_id: to, payer_wallet_id: payer, amount, note: note?.trim() || null },
+    });
+  payRequest = (id: number, from: number) =>
+    this.request<MoneyRequest>("POST", `/requests/${id}/pay`, { json: { from_wallet_id: from } });
+  declineRequest = (id: number) => this.request<MoneyRequest>("POST", `/requests/${id}/decline`);
+  cancelRequest = (id: number) => this.request<MoneyRequest>("POST", `/requests/${id}/cancel`);
+
+  cards = () => this.request<Card[]>("GET", "/cards");
+  issueCard = (walletId: number) => this.request<Card>("POST", `/wallets/${walletId}/card`);
+  freezeCard = (id: number, frozen: boolean) =>
+    this.request<Card>("POST", `/cards/${id}/${frozen ? "freeze" : "unfreeze"}`);
+  setCardLimit = (id: number, limit: number | null) =>
+    this.request<Card>("PUT", `/cards/${id}/limit`, { json: { payment_limit: limit } });
+  /** A pretend card payment at a shop. `key` works as for transfers. */
+  payWithCard = (id: number, merchant: string, amount: number, key: string) =>
+    this.request<Transfer>("POST", `/cards/${id}/payments`, {
+      json: { merchant: merchant.trim(), amount },
+      headers: { "Idempotency-Key": key },
+    });
+
+  insights = (month: string) => this.request<Insights>("GET", `/insights?month=${month}`);
+
   depositCheck = (walletId: number, amount: number, front: Blob, back: Blob) => {
     const form = new FormData();
     form.append("wallet_id", String(walletId));
@@ -206,6 +304,10 @@ export class Api {
   approveCheck = (id: number) => this.request<AdminCheck>("POST", `/admin/checks/${id}/approve`);
   rejectCheck = (id: number, reason: string) =>
     this.request<AdminCheck>("POST", `/admin/checks/${id}/reject`, { json: { reason } });
+  setDailyLimit = (walletId: number, limit: number | null) =>
+    this.request<{ id: number; daily_limit: number; custom: boolean }>("PUT", `/admin/wallets/${walletId}/daily-limit`, {
+      json: { daily_limit: limit },
+    });
   conversations = () => this.request<Conversation[]>("GET", "/admin/messages");
   conversation = (customerId: number) => this.request<Message[]>("GET", `/admin/messages/${customerId}`);
   answer = (customerId: number, body: string) =>

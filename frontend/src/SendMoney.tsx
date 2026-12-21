@@ -291,7 +291,7 @@ export function SendMoney({
         <>
           {otherPayees.length > 0 && (
             <div className="payees">
-              <p className="muted small">Recent</p>
+              <p className="muted small">Saved and recent</p>
               <ul>
                 {otherPayees.map((payee) => (
                   <li key={payee.walletId}>

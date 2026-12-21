@@ -65,6 +65,7 @@ function dayKey(date: Date): string {
  */
 export function counterpartyLabel(item: HistoryItem, own?: ReadonlyMap<number, string>): string {
   if (item.kind === "deposit") return item.note?.startsWith("Mobile check deposit") ? "Check deposit" : "Money added";
+  if (item.kind === "card_payment") return item.note ? `Card, ${item.note}` : "Card payment";
   const mine = item.counterparty_wallet_id === null ? undefined : own?.get(item.counterparty_wallet_id);
   const who = mine ?? item.counterparty_name ?? `account ${item.counterparty_wallet_id}`;
   return item.kind === "transfer_in" ? `From ${who}` : `To ${who}`;

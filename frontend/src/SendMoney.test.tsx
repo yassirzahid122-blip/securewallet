@@ -5,7 +5,15 @@ import { expect, it, vi } from "vitest";
 import { type Api, ApiError, type Wallet } from "./api";
 import { SendMoney } from "./SendMoney";
 
-const base = { currency: "MAD", status: "active", created_at: "2026-01-01T00:00:00Z" };
+const base = {
+  currency: "MAD",
+  status: "active",
+  created_at: "2026-01-01T00:00:00Z",
+  daily_limit: 2_000_000,
+  sent_today: 0,
+  goal_amount: null,
+  goal_on: null,
+};
 const wallet: Wallet = { ...base, id: 860, account_type: "checking", nickname: "Everyday", balance: 1_000_000 };
 const savings: Wallet = { ...base, id: 870, account_type: "savings", nickname: "Trip to Japan", balance: 20_000 };
 const sara = { wallet_id: 861, currency: "MAD", name: "Sara B." };

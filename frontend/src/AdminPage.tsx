@@ -2,15 +2,17 @@ import { useCallback, useEffect, useState } from "react";
 
 import { AdminChecks } from "./AdminChecks";
 import { AdminInbox } from "./AdminInbox";
+import { AdminLimits } from "./AdminLimits";
 import { type Alert, type Api, ApiError } from "./api";
 import { formatMad } from "./money";
 
-type Section = "alerts" | "checks" | "messages";
+type Section = "alerts" | "checks" | "messages" | "limits";
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: "alerts", label: "Fraud alerts" },
   { id: "checks", label: "Check deposits" },
   { id: "messages", label: "Messages" },
+  { id: "limits", label: "Limits" },
 ];
 
 /** The bank's side: every route behind it needs an admin who logged in with a 2FA code. */
@@ -20,7 +22,7 @@ export function AdminPage({ api }: { api: Api }) {
     <div className="page admin-page">
       <header className="greeting">
         <h1>Bank admin</h1>
-        <p>Review flagged payments and checks, and answer customers.</p>
+        <p>Review flagged payments and checks, answer customers, and set account limits.</p>
       </header>
       <div className="segmented tabs" role="tablist" aria-label="Admin sections">
         {SECTIONS.map((item) => (
@@ -38,6 +40,7 @@ export function AdminPage({ api }: { api: Api }) {
       {section === "alerts" && <FraudAlerts api={api} />}
       {section === "checks" && <AdminChecks api={api} />}
       {section === "messages" && <AdminInbox api={api} />}
+      {section === "limits" && <AdminLimits api={api} />}
     </div>
   );
 }

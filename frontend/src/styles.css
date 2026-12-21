@@ -2842,3 +2842,473 @@ textarea:focus-visible {
     display: none;
   }
 }
+
+/* Phase 8: payments, cards, insights, and the account page's side cards */
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  padding: 1.25rem clamp(1rem, 2.5vw, 1.6rem);
+}
+
+.panel > h2,
+.panel .section-head h2 {
+  font-size: var(--step-1);
+}
+
+.stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.35rem 0.9rem;
+  padding: 0.85rem 0;
+  border-top: 1px solid var(--rule);
+}
+
+.row:first-child {
+  border-top: none;
+}
+
+.row-text {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.row-text b {
+  color: var(--heading);
+}
+
+.row-figure,
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  justify-self: end;
+  text-align: right;
+}
+
+.row-figure {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+}
+
+.row-controls,
+.row-error,
+.row-edit {
+  grid-column: 2 / -1;
+}
+
+.row-edit {
+  grid-column: 2 / 3;
+  display: flex;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.row-edit label {
+  flex: 1;
+}
+
+.row-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.row-controls label {
+  flex: 1 1 14rem;
+}
+
+.row-warning {
+  margin-top: 0.3rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  font-size: var(--step--1);
+}
+
+.row-error {
+  margin: 0;
+}
+
+button.small-button {
+  padding: 0.45rem 0.8rem;
+  font-size: var(--step--1);
+}
+
+.pill.bad {
+  background: var(--out-bg);
+  color: var(--money-out);
+}
+
+.pill:not(.good, .warn, .bad) {
+  background: var(--tint-soft);
+  color: var(--ink-soft);
+}
+
+.form-card {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.form-card h2 {
+  font-size: var(--step-1);
+  margin-bottom: 1rem;
+}
+
+.form-card .panel-form {
+  margin-bottom: 0.75rem;
+}
+
+.form-card .panel-form button[type="submit"] {
+  justify-self: stretch;
+}
+
+fieldset.plain {
+  border: none;
+  padding: 0;
+  margin: 0;
+}
+
+fieldset.plain legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+fieldset.plain .segmented {
+  margin: 0;
+}
+
+.segmented.wide button {
+  flex: 1;
+}
+
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.inline-form label {
+  flex: 1 1 9rem;
+}
+
+.inline-form .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* A meter for the daily limit and a goal: one hue, rounded ends, the figure in text beside it. */
+.meter {
+  height: 0.5rem;
+  margin: 0.6rem 0;
+  border-radius: 999px;
+  background: var(--tint);
+  overflow: hidden;
+}
+
+.meter span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--majorelle);
+}
+
+/* Cards */
+
+.card-list {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.card-slot {
+  display: grid;
+  grid-template-columns: minmax(16rem, 21rem) minmax(0, 1fr);
+  gap: 1.5rem clamp(1.25rem, 3vw, 2.5rem);
+  align-items: start;
+  padding: clamp(1rem, 2.5vw, 1.6rem);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+}
+
+.card-slot h2 {
+  font-size: var(--step-1);
+  margin-bottom: 0.25rem;
+}
+
+.debit-card {
+  position: relative;
+  display: grid;
+  align-content: space-between;
+  aspect-ratio: 1.586;
+  padding: 1.2rem 1.35rem;
+  border-radius: 16px;
+  background: var(--zellige) right -14px top -14px / 56px 56px, var(--majorelle);
+  color: #fff;
+  box-shadow: 0 24px 40px -24px rgb(21 33 102 / 0.7);
+  font-size: var(--step--1);
+  transition: filter 0.3s ease;
+}
+
+.debit-card-top,
+.debit-card-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  font-weight: 600;
+}
+
+.debit-card-top span:last-child {
+  color: var(--saffron);
+  font-weight: 700;
+}
+
+.debit-card-number {
+  font-size: var(--step-1);
+  letter-spacing: 0.08em;
+  color: #dfe5ff;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Frozen: the card goes pale and grey, like frost on it, so the state is seen at a glance. */
+.debit-card.frozen {
+  filter: grayscale(0.85) brightness(1.15);
+}
+
+.frozen-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--night);
+  font-weight: 700;
+}
+
+.debit-card.empty {
+  place-items: center;
+  align-content: center;
+  background: var(--tint-soft);
+  border: 2px dashed var(--field-border);
+  box-shadow: none;
+  color: var(--ink-soft);
+}
+
+.card-controls {
+  display: grid;
+  gap: 1rem;
+}
+
+.card-controls p {
+  margin: 0;
+}
+
+.setting-row.compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0;
+  border-block: 1px solid var(--rule);
+}
+
+.setting-row.compact .setting-text {
+  display: grid;
+  gap: 0.1rem;
+}
+
+button.switch {
+  flex: none;
+  position: relative;
+  width: 2.9rem;
+  height: 1.65rem;
+  padding: 0;
+  border-radius: 999px;
+  border-color: var(--field-border-strong);
+  background: var(--tint);
+}
+
+button.switch span {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.15rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  transition: translate 0.2s ease;
+}
+
+button.switch[aria-checked="true"] {
+  background: var(--night);
+  border-color: var(--night);
+}
+
+button.switch[aria-checked="true"] span {
+  translate: 1.25rem 0;
+}
+
+.try-payment summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--majorelle);
+}
+
+.try-payment[open] summary {
+  margin-bottom: 0.75rem;
+}
+
+.try-payment > p {
+  margin-top: 0.5rem;
+}
+
+/* Insights */
+
+.month-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.month-picker h2 {
+  margin: 0;
+  min-width: 11rem;
+  text-align: center;
+  font-size: var(--step-1);
+}
+
+.category-bars {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 1.1rem;
+}
+
+.category-bars li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 1rem;
+  align-items: baseline;
+}
+
+.category-name {
+  display: grid;
+}
+
+.category-name b {
+  color: var(--heading);
+}
+
+.category-track {
+  grid-column: 1 / -1;
+  height: 0.6rem;
+}
+
+.category-bar {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: 0 4px 4px 0;
+  background: var(--majorelle);
+}
+
+.insights-page .summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.admin-limits {
+  max-width: 40rem;
+}
+
+@media (max-width: 720px) {
+  .card-slot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .row {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .row-figure,
+  .row-actions {
+    grid-column: 2;
+    justify-self: start;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .row-controls,
+  .row-error,
+  .row-edit {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .debit-card,
+  button.switch span {
+    transition: none;
+  }
+}
+
+.row .movement-icon {
+  background: var(--tint-soft);
+  color: var(--majorelle);
+}
+
+.row .movement-icon.in {
+  background: var(--in-bg);
+  color: var(--money-in);
+}
+
+.row .movement-icon.out {
+  background: var(--out-bg);
+  color: var(--money-out);
+}
+
+/* Dropdowns in the new forms fill their label, like text fields, instead of keeping
+   the width of their longest option (which pushed them out of narrow cards). */
+.panel-form select,
+.row-controls select,
+.inline-form select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 0.35rem;
+  padding: 0.6rem 0.7rem;
+}
+
+.row-controls label,
+.inline-form label {
+  min-width: 0;
+}

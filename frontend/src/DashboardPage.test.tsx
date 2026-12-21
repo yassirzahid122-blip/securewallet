@@ -7,7 +7,15 @@ import { DashboardPage } from "./DashboardPage";
 import { UiProvider } from "./ui";
 
 const user: User = { id: 1, full_name: "Ali Alaoui", email: "ali@example.com", two_factor_enabled: false, is_admin: false };
-const base = { currency: "MAD", status: "active", created_at: "2026-01-01T00:00:00Z" };
+const base = {
+  currency: "MAD",
+  status: "active",
+  created_at: "2026-01-01T00:00:00Z",
+  daily_limit: 2_000_000,
+  sent_today: 0,
+  goal_amount: null,
+  goal_on: null,
+};
 const accounts: Wallet[] = [
   { ...base, id: 2, account_type: "checking", nickname: "Everyday", balance: 1_250_000 },
   { ...base, id: 7, account_type: "savings", nickname: "Trip to Japan", balance: 300_050 },

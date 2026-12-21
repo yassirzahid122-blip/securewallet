@@ -6,7 +6,15 @@ import type { Api, HistoryItem, Wallet } from "./api";
 import { UiProvider } from "./ui";
 import { WalletPage } from "./WalletPage";
 
-const base = { currency: "MAD", status: "active", created_at: "2026-01-01T00:00:00Z" };
+const base = {
+  currency: "MAD",
+  status: "active",
+  created_at: "2026-01-01T00:00:00Z",
+  daily_limit: 2_000_000,
+  sent_today: 0,
+  goal_amount: null,
+  goal_on: null,
+};
 const accounts: Wallet[] = [
   { ...base, id: 860, account_type: "checking", nickname: "Everyday", balance: 47_450 },
   { ...base, id: 870, account_type: "savings", nickname: "Trip to Japan", balance: 20_000 },

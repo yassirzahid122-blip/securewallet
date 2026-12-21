@@ -5,10 +5,13 @@ import { AdminPage } from "./AdminPage";
 import { Api, type User } from "./api";
 import { DashboardPage } from "./DashboardPage";
 import { DepositPage } from "./DepositPage";
+import { CardsPage } from "./CardsPage";
 import { HelpPage } from "./HelpPage";
 import { Icon, type IconName } from "./Icon";
 import { LoginPage } from "./LoginPage";
+import { InsightsPage } from "./InsightsPage";
 import { initials } from "./names";
+import { PaymentsPage, type PaymentsTab } from "./PaymentsPage";
 import { SettingsPage } from "./SettingsPage";
 import { TransferPage } from "./TransferPage";
 import { UiProvider, useTheme } from "./ui";
@@ -20,6 +23,9 @@ export type View =
   | { page: "account"; id: number }
   | { page: "transfer"; from?: number }
   | { page: "deposit"; to?: number }
+  | { page: "payments"; tab?: PaymentsTab }
+  | { page: "cards" }
+  | { page: "insights" }
   | { page: "help"; tab?: "help" | "messages"; draft?: string }
   | { page: "settings" }
   | { page: "admin" };
@@ -82,6 +88,9 @@ function Screens({ api: given }: { api?: Api }) {
   const pages: { page: Page; label: string; icon: IconName }[] = [
     { page: "dashboard", label: "Dashboard", icon: "home" },
     { page: "transfer", label: "Transfer", icon: "transfer" },
+    { page: "payments", label: "Payments", icon: "calendar" },
+    { page: "cards", label: "Cards", icon: "card" },
+    { page: "insights", label: "Insights", icon: "chart" },
     { page: "deposit", label: "Deposit", icon: "checkDeposit" },
     { page: "help", label: "Help", icon: "help" },
     { page: "settings", label: "Settings", icon: "settings" },
@@ -143,6 +152,9 @@ function Screens({ api: given }: { api?: Api }) {
         {view.page === "dashboard" && <DashboardPage api={api} user={user} go={go} />}
         {view.page === "account" && <WalletPage key={view.id} api={api} walletId={view.id} go={go} />}
         {view.page === "transfer" && <TransferPage key={view.from ?? 0} api={api} from={view.from} />}
+        {view.page === "payments" && <PaymentsPage key={view.tab ?? ""} api={api} tab={view.tab} />}
+        {view.page === "cards" && <CardsPage api={api} holder={user.full_name ?? user.email} />}
+        {view.page === "insights" && <InsightsPage api={api} />}
         {view.page === "deposit" && <DepositPage key={view.to ?? 0} api={api} to={view.to} />}
         {view.page === "help" && (
           <HelpPage

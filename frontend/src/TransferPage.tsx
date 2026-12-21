@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { type Api, ApiError, type HistoryItem, type Wallet } from "./api";
 import { Icon } from "./Icon";
-import { recentPayees } from "./ledger";
+import { type Payee, recentPayees } from "./ledger";
 import { SendMoney } from "./SendMoney";
 
 type Props = { api: Api; from?: number };
@@ -10,12 +10,14 @@ type Props = { api: Api; from?: number };
 export function TransferPage({ api, from }: Props) {
   const [accounts, setAccounts] = useState<Wallet[] | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
+  const [saved, setSaved] = useState<Payee[]>([]);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const all = await api.wallets();
+      const [all, payees] = await Promise.all([api.wallets(), api.payees()]);
       setAccounts(all);
+      setSaved(payees.map((payee) => ({ walletId: payee.wallet_id, name: payee.nickname })));
       // People you paid lately, from your checking accounts' history.
       const checking = all.filter((account) => account.account_type === "checking");
       const histories = await Promise.all(checking.map((account) => api.history(account.id)));
@@ -50,7 +52,7 @@ export function TransferPage({ api, from }: Props) {
               accounts={accounts}
               from={from}
               onSent={load}
-              payees={recentPayees(history)}
+              payees={withSaved(saved, recentPayees(history))}
             />
           )}
         </div>
@@ -70,4 +72,10 @@ export function TransferPage({ api, from }: Props) {
       </div>
     </div>
   );
+}
+
+/** Saved payees first, under their nicknames, then people paid lately who aren't saved. */
+export function withSaved(saved: Payee[], recent: Payee[], limit = 8): Payee[] {
+  const ids = new Set(saved.map((payee) => payee.walletId));
+  return [...saved, ...recent.filter((payee) => !ids.has(payee.walletId))].slice(0, limit);
 }

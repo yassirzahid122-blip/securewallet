@@ -43,10 +43,11 @@ export function TransactionPanel({ row, walletId, own, onClose }: Props) {
 
   const when = new Date(row.created_at);
   const incoming = row.amount > 0;
-  const kind = row.kind === "deposit" ? "Deposit" : incoming ? "Money received" : "Money sent";
+  const card = row.kind === "card_payment";
+  const kind = row.kind === "deposit" ? "Deposit" : card ? "Card payment" : incoming ? "Money received" : "Money sent";
   const mine = `Your account ${accountNumber(walletId)}`;
   const from = row.kind === "deposit" ? BANK_NAME : incoming ? who(row, own) : mine;
-  const to = incoming ? mine : who(row, own);
+  const to = incoming ? mine : card ? (row.note ?? "A shop") : who(row, own);
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>

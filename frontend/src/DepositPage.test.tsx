@@ -14,6 +14,10 @@ const account: Wallet = {
   status: "active",
   created_at: "2026-01-01T00:00:00Z",
   balance: 0,
+  daily_limit: 2_000_000,
+  sent_today: 0,
+  goal_amount: null,
+  goal_on: null,
 };
 const rejected: Check = {
   id: 4,

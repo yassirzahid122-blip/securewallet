@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 
+import { GoalCard, LimitCard, StatementsCard } from "./AccountCards";
 import { accountName, accountNumber, typeLabel } from "./accounts";
 import { Amount } from "./Amount";
 import { type Api, ApiError, HISTORY_LIMIT, type HistoryItem, type Wallet } from "./api";
@@ -101,7 +102,7 @@ export function WalletPage({ api, walletId, go }: Props) {
     link.download = `atlas-${accountNumber(walletId)}-${new Date().toLocaleDateString("en-CA")}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
-    toast(`Statement downloaded, ${shown.length} movements.`);
+    toast(`Exported ${shown.length} movements as CSV.`);
   }
 
   return (
@@ -156,7 +157,7 @@ export function WalletPage({ api, walletId, go }: Props) {
             disabled={frozen}
           />
           <QuickAction icon="checkDeposit" label="Deposit" onClick={() => go({ page: "deposit", to: wallet.id })} />
-          <QuickAction icon="download" label="Statement" onClick={downloadStatement} disabled={shown.length === 0} />
+          <QuickAction icon="download" label="Export" onClick={downloadStatement} disabled={shown.length === 0} />
           <QuickAction icon="copy" label="Copy number" onClick={() => void copyNumber()} />
         </div>
 
@@ -253,6 +254,9 @@ export function WalletPage({ api, walletId, go }: Props) {
             {month.count}
           </SummaryTile>
         </section>
+        {wallet.account_type === "savings" && <GoalCard api={api} wallet={wallet} onChanged={load} />}
+        <LimitCard wallet={wallet} />
+        <StatementsCard api={api} wallet={wallet} />
         <section className="side-card details-card" aria-labelledby="details-heading">
           <div>
             <h2 id="details-heading">Account details</h2>

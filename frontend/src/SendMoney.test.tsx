@@ -10,7 +10,7 @@ const wallet: Wallet = { ...base, id: 860, account_type: "checking", nickname: "
 const savings: Wallet = { ...base, id: 870, account_type: "savings", nickname: "Trip to Japan", balance: 20_000 };
 const sara = { wallet_id: 861, currency: "MAD", name: "Sara B." };
 
-function setup(transfer: ReturnType<typeof vi.fn>, options: { twoFactorOn?: boolean; recipient?: unknown } = {}) {
+function setup(transfer: ReturnType<typeof vi.fn>, options: { recipient?: unknown } = {}) {
   let n = 0;
   const recipient = vi.fn().mockResolvedValue(options.recipient ?? sara);
   const api = { transfer, recipient } as unknown as Api;
@@ -19,7 +19,6 @@ function setup(transfer: ReturnType<typeof vi.fn>, options: { twoFactorOn?: bool
     <SendMoney
       api={api}
       accounts={[wallet, savings]}
-      twoFactorOn={options.twoFactorOn ?? true}
       onSent={onSent}
       payees={[{ walletId: 861, name: "Sara B." }]}
       newKey={() => `key-${++n}`}
@@ -51,7 +50,7 @@ it("checks who the account belongs to, then sends the amount in centimes with th
 
   await confirm();
 
-  expect(transfer).toHaveBeenCalledWith(860, 861, 12_550, expect.any(String), undefined, "Dinner");
+  expect(transfer).toHaveBeenCalledWith(860, 861, 12_550, expect.any(String), "Dinner");
   expect(screen.getByRole("heading", { name: "Money sent" })).toBeInTheDocument();
   expect(screen.getByText(/MAD to Sara B\./)).toHaveTextContent("125.50 MAD to Sara B.");
   expect(onSent).toHaveBeenCalled();
@@ -116,26 +115,16 @@ it("uses a new key for the next payment", async () => {
   expect(keys[0]).not.toBe(keys[1]);
 });
 
-it("asks for a 2FA code from 5,000.00 MAD", async () => {
+it("sends a large payment without asking for a 2FA code", async () => {
   const transfer = vi.fn().mockResolvedValue({ id: 1 });
   setup(transfer);
-
-  await fill("861", "5000");
-  await next();
-  await userEvent.type(screen.getByLabelText(/2FA code/), "654321");
-  await confirm();
-
-  expect(transfer).toHaveBeenCalledWith(860, 861, 500_000, expect.any(String), "654321", "");
-});
-
-it("blocks a large payment for users without 2FA and says how to turn it on", async () => {
-  setup(vi.fn(), { twoFactorOn: false });
 
   await fill("861", "6000");
   await next();
 
-  expect(screen.getByText(/need two-factor login/)).toBeInTheDocument();
-  expect(screen.getByRole("button", { name: "Send 6,000.00 MAD" })).toBeDisabled();
+  expect(screen.queryByLabelText(/2FA code/)).not.toBeInTheDocument();
+  await confirm();
+  expect(transfer).toHaveBeenCalledWith(860, 861, 600_000, expect.any(String), "");
 });
 
 it("refuses a malformed amount, or more than the balance, without calling the API", async () => {
@@ -168,7 +157,7 @@ it("moves money to one of your own accounts without a name check", async () => {
   expect(screen.getByText("You're moving")).toBeInTheDocument();
   await userEvent.click(screen.getByRole("button", { name: "Move 250.00 MAD" }));
 
-  expect(transfer).toHaveBeenCalledWith(860, 870, 25_000, expect.any(String), undefined, "");
+  expect(transfer).toHaveBeenCalledWith(860, 870, 25_000, expect.any(String), "");
   expect(screen.getByRole("heading", { name: "Money moved" })).toBeInTheDocument();
 });
 

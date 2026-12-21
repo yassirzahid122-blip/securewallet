@@ -13,12 +13,10 @@ from __future__ import annotations
 
 import os
 import sys
-import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 
 import httpx
-import pyotp
 
 API = os.environ.get("SECUREWALLET_URL", "http://localhost:8000")
 PASSWORD = "a-long-demo-password-123"  # noqa: S105 - throwaway demo users
@@ -110,31 +108,10 @@ def main() -> None:
     line("status codes", str(codes))
     line("money in both wallets, before and after", f"{mad(before)} -> {mad(after)}")
 
-    print("4. Large transfers (5,000.00 MAD or more) need a 2FA code")
+    print("4. A large transfer goes through; the fraud rules watch it instead of blocking it")
     line(
-        f"Ali sends {mad(600_000)}, no 2FA set up",
+        f"Ali sends {mad(600_000)}",
         result(transfer(ali_wallet, sara_wallet, 600_000, ali)),
-    )
-    totp = pyotp.TOTP(http.post("/auth/2fa/setup", headers=ali).json()["secret"])
-    line(
-        "Ali turns on 2FA with a code from his app",
-        result(http.post("/auth/2fa/enable", json={"code": totp.now()}, headers=ali)),
-    )
-    line(
-        f"Ali sends {mad(600_000)} without a code",
-        result(transfer(ali_wallet, sara_wallet, 600_000, ali)),
-    )
-    wait = 31 - time.time() % 30
-    print(f"   (that code is now used up, so waiting {wait:.0f} s for the next one)")
-    time.sleep(wait)
-    code = {"X-TOTP-Code": totp.now()}
-    line(
-        f"Ali sends {mad(600_000)} with a fresh code",
-        result(transfer(ali_wallet, sara_wallet, 600_000, ali, **code)),
-    )
-    line(
-        "a copied request reuses that code",
-        result(transfer(ali_wallet, sara_wallet, 600_000, ali, **code)),
     )
 
     print("5. Someone guesses Sara's password")

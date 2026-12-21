@@ -73,10 +73,10 @@ export const TOPICS: HelpTopic[] = [
     id: "limits",
     question: "Are there limits on what I can send?",
     answer:
-      "You can send up to what's in the account. From 5,000.00 MAD, a payment also asks for a code from your " +
-      "authenticator app, so you need two-factor login turned on in Settings. A single check can be up to 50,000.00 MAD.",
+      "You can send up to what's in the account, and up to 1,000,000.00 MAD in one transfer. " +
+      "A single check can be up to 50,000.00 MAD.",
     keywords: ["limit", "maximum", "max", "large", "big payment", "5,000", "5000", "how much"],
-    action: { label: "Open Settings", target: "settings" },
+    action: { label: "Make a transfer", target: "transfer" },
   },
   {
     id: "two-factor",

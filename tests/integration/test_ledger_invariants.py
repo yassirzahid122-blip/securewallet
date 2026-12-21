@@ -28,10 +28,8 @@ def _sql(query: str) -> list[tuple[int, ...]]:
 
 @pytest.fixture(autouse=True)
 def no_security_limits(monkeypatch: pytest.MonkeyPatch) -> None:
-    """This test is about the ledger. Moving a whole balance can pass the 2FA threshold,
-    and 150 operations can pass the transfer rate limit. Both have their own tests, so
-    they are lifted out of the way here."""
-    monkeypatch.setattr(get_settings(), "large_transfer_amount", 10**12)
+    """This test is about the ledger. 150 operations can pass the transfer rate limit,
+    which has its own tests, so it is lifted out of the way here."""
     monkeypatch.setattr(get_settings(), "transfers_per_minute", 10**6)
 
 

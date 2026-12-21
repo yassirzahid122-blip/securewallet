@@ -88,13 +88,12 @@ describe("Api", () => {
         : json(401, { error: { code: "invalid_token", message: "Expired" } });
     });
 
-    const transfer = await api.transfer(1, 2, 100, "same-key-123", "123456");
+    const transfer = await api.transfer(1, 2, 100, "same-key-123", "Rent");
 
     expect(transfer).toEqual({ id: 9 });
     const payments = calls.filter((c) => c.url.endsWith("/transfers"));
     expect(payments).toHaveLength(2);
     expect(payments.map((c) => header(c, "Idempotency-Key"))).toEqual(["same-key-123", "same-key-123"]);
-    expect(payments.map((c) => header(c, "X-TOTP-Code"))).toEqual(["123456", "123456"]);
   });
 
   it("refreshes once when several requests expire together", async () => {

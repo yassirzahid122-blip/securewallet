@@ -13,7 +13,7 @@ Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScrip
 | In numbers | |
 | --- | --- |
 | Transfers fired at the same moment, money lost or created | 500, **0 centimes** in every run |
-| Tests, run on every push | **241** for the API, against real PostgreSQL and Redis; **104** for the web app |
+| Tests, run on every push | **240** for the API, against real PostgreSQL and Redis; **103** for the web app |
 | OWASP API Security Top 10 (2023) risks reviewed | **10 / 10** |
 | Checks on every push | Ruff, mypy strict, Bandit, pip-audit, pytest; TypeScript, Vitest, npm audit |
 
@@ -33,7 +33,7 @@ Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScrip
   the saved answer instead of paying again.
 - **Accounts and sessions.** Argon2 password hashes, short-lived JWT access tokens,
   refresh tokens that rotate (reusing an old one ends every session), and TOTP two-factor
-  login. Large transfers need a fresh 2FA code.
+  login.
 - **Abuse protection.** Redis rate limits per IP and per user, account lockout after
   5 wrong passwords, and fraud rules that raise alerts for an admin to review.
 - **Audit and ownership.** An insert-only audit log, and every endpoint checks that you
@@ -182,13 +182,8 @@ Sara (sara-e7b652@example.com) has wallet 859, empty.
 3. Ten transfers at the same moment, in both directions
    status codes                                                 [201, 201, 201, 201, 201, 201, 201, 201, 201, 201]
    money in both wallets, before and after                      10,000.00 MAD -> 10,000.00 MAD
-4. Large transfers (5,000.00 MAD or more) need a 2FA code
-   Ali sends 6,000.00 MAD, no 2FA set up                        403 two_factor_setup_required
-   Ali turns on 2FA with a code from his app                    204
-   Ali sends 6,000.00 MAD without a code                        403 two_factor_code_required
-   (that code is now used up, so waiting 18 s for the next one)
-   Ali sends 6,000.00 MAD with a fresh code                     201
-   a copied request reuses that code                            403 invalid_two_factor_code
+4. A large transfer goes through; the fraud rules watch it instead of blocking it
+   Ali sends 6,000.00 MAD                                       201
 5. Someone guesses Sara's password
    5 wrong passwords                                            [401, 401, 401, 401, 401]
    then the right password (locked: same answer as a wrong one) 401 invalid_credentials
@@ -315,7 +310,7 @@ uv run pytest
 | Tests | What they prove |
 | --- | --- |
 | 81 unit tests | Ledger entries, amount validation, password hashing, JWTs, TOTP, short names, client IP, security headers, settings |
-| 160 integration tests, real PostgreSQL and Redis | Transfers and notes, several accounts, check deposits (fake images, duplicates, two approvals at once), messages, idempotency, ownership (404 on others' wallets), the recipient name check, 2FA, sessions and token reuse, lockout, rate limits, audit log and sign-in activity, fraud alerts, admin routes, demo seed |
+| 159 integration tests, real PostgreSQL and Redis | Transfers and notes, several accounts, check deposits (fake images, duplicates, two approvals at once), messages, idempotency, ownership (404 on others' wallets), the recipient name check, 2FA, sessions and token reuse, lockout, rate limits, audit log and sign-in activity, fraud alerts, admin routes, demo seed |
 | Concurrency tests | 200 transfers at once from one wallet never overdraw; 200 opposite transfers never deadlock; one key sent 20 times at once pays once |
 | Property test | Random deposits and transfers: the ledger always sums to what was deposited |
 

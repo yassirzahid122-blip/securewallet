@@ -142,7 +142,7 @@ function Screens({ api: given }: { api?: Api }) {
       <main>
         {view.page === "dashboard" && <DashboardPage api={api} user={user} go={go} />}
         {view.page === "account" && <WalletPage key={view.id} api={api} walletId={view.id} go={go} />}
-        {view.page === "transfer" && <TransferPage key={view.from ?? 0} api={api} user={user} from={view.from} />}
+        {view.page === "transfer" && <TransferPage key={view.from ?? 0} api={api} from={view.from} />}
         {view.page === "deposit" && <DepositPage key={view.to ?? 0} api={api} to={view.to} />}
         {view.page === "help" && (
           <HelpPage

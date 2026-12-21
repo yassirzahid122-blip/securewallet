@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { type Api, ApiError, type HistoryItem, type User, type Wallet } from "./api";
+import { type Api, ApiError, type HistoryItem, type Wallet } from "./api";
 import { Icon } from "./Icon";
 import { recentPayees } from "./ledger";
 import { SendMoney } from "./SendMoney";
 
-type Props = { api: Api; user: User; from?: number };
+type Props = { api: Api; from?: number };
 
-export function TransferPage({ api, user, from }: Props) {
+export function TransferPage({ api, from }: Props) {
   const [accounts, setAccounts] = useState<Wallet[] | null>(null);
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [error, setError] = useState("");
@@ -49,7 +49,6 @@ export function TransferPage({ api, user, from }: Props) {
               api={api}
               accounts={accounts}
               from={from}
-              twoFactorOn={user.two_factor_enabled}
               onSent={load}
               payees={recentPayees(history)}
             />
@@ -64,7 +63,6 @@ export function TransferPage({ api, user, from }: Props) {
             <ul className="tip-list">
               <li>Transfers are free and arrive straight away, any day of the week.</li>
               <li>Before you send, you'll see the name on the other account. If it's not who you expect, stop.</li>
-              <li>From 5,000.00 MAD, a transfer asks for a code from your authenticator app, even between your own accounts.</li>
               <li>We'll never ask you to move money to a "safe account". Anyone who does is a scammer.</li>
             </ul>
           </div>

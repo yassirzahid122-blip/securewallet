@@ -157,9 +157,8 @@ export class Api {
   activity = () => this.request<Activity[]>("GET", "/auth/activity?limit=10");
 
   /** `key` must stay the same on every retry of one payment: that's what stops a double charge. */
-  transfer(from: number, to: number, amount: number, key: string, code?: string, note?: string) {
+  transfer(from: number, to: number, amount: number, key: string, note?: string) {
     const headers: Record<string, string> = { "Idempotency-Key": key };
-    if (code) headers["X-TOTP-Code"] = code;
     return this.request<Transfer>("POST", "/transfers", {
       json: { from_wallet_id: from, to_wallet_id: to, amount, note: note?.trim() || null },
       headers,

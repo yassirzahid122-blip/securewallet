@@ -3,7 +3,6 @@
 // "0.29" into 0.28999999999999998 and could round a centime away.
 
 export const MAX_CENTIMES = 100_000_000; // 1,000,000.00 MAD, the API's cap per operation
-export const LARGE_TRANSFER_CENTIMES = 500_000; // 5,000.00 MAD: needs a 2FA code
 
 export type ParsedAmount = { ok: true; centimes: number } | { ok: false; error: string };
 

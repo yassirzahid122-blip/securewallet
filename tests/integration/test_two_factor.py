@@ -15,7 +15,7 @@ from app.security.tokens import create_mfa_token, decode_access_token
 from tests.integration.conftest import PASSWORD
 
 Headers = dict[str, str]
-LARGE = 500_000  # 5,000.00 MAD, the default threshold
+LARGE = 500_000  # 5,000.00 MAD, the amount 2FA used to be required from
 
 
 class Clock:
@@ -203,56 +203,22 @@ def _wallet_with(client: TestClient, headers: Headers, centimes: int) -> int:
     return wallet_id
 
 
-def test_large_transfers_need_2fa_on(
+def test_large_transfers_need_no_2fa_code(
     client: TestClient, make_user: Callable[[str], Headers]
 ) -> None:
+    # Big payments are watched by the fraud rules (a large transfer from a new device
+    # raises an alert), not blocked behind a 2FA code.
     ali, sara = make_user("ali@example.com"), make_user("sara@example.com")
-    alis, saras = _wallet_with(client, ali, 2 * LARGE), _wallet_with(client, sara, 0)
+    alis, saras = _wallet_with(client, ali, LARGE), _wallet_with(client, sara, 0)
 
-    def send(amount: int) -> httpx.Response:
-        return client.post(
-            "/transfers",
-            json={"from_wallet_id": alis, "to_wallet_id": saras, "amount": amount},
-            headers=ali,
-        )
+    response = client.post(
+        "/transfers",
+        json={"from_wallet_id": alis, "to_wallet_id": saras, "amount": LARGE},
+        headers=ali,
+    )
 
-    large, just_under = send(LARGE), send(LARGE - 1)
-
-    assert large.status_code == 403
-    assert large.json()["error"]["code"] == "two_factor_setup_required"
-    assert "5,000.00 MAD" in large.json()["error"]["message"]
-    assert just_under.status_code == 201
-
-
-def test_large_transfers_need_a_fresh_code(
-    client: TestClient, make_user: Callable[[str], Headers], clock: Clock
-) -> None:
-    ali, sara = make_user("ali@example.com"), make_user("sara@example.com")
-    secret = _turn_on(client, ali, clock)
-    alis, saras = _wallet_with(client, ali, 3 * LARGE), _wallet_with(client, sara, 0)
-    body = {"from_wallet_id": alis, "to_wallet_id": saras, "amount": LARGE}
-
-    def send(code: str | None, key: str) -> httpx.Response:
-        headers = {**ali, "Idempotency-Key": key}
-        if code is not None:
-            headers["X-TOTP-Code"] = code
-        return client.post("/transfers", json=body, headers=headers)
-
-    code = _code(secret, clock)
-    no_code = send(None, "k1")
-    wrong = send("000000", "k2")
-    ok = send(code, "k3")
-    retry = send(code, "k3")  # same key: a replay of the saved answer, not a new transfer
-    reused = send(code, "k4")  # a new transfer with a spent code
-
-    assert no_code.json()["error"]["code"] == "two_factor_code_required"
-    assert wrong.json()["error"]["code"] == "invalid_two_factor_code"
-    assert ok.status_code == 201
-    assert retry.status_code == 201 and retry.headers["Idempotent-Replayed"] == "true"
-    assert retry.json()["id"] == ok.json()["id"]
-    assert reused.json()["error"]["code"] == "invalid_two_factor_code"
-    balance = client.get(f"/wallets/{saras}", headers=sara).json()["balance"]
-    assert balance == LARGE  # exactly one large transfer went through
+    assert response.status_code == 201
+    assert client.get(f"/wallets/{saras}", headers=sara).json()["balance"] == LARGE
 
 
 def test_turning_2fa_off_needs_the_password_and_a_code(

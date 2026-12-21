@@ -5,7 +5,7 @@ import { Amount } from "./Amount";
 import { type Api, ApiError, type Recipient, type Wallet } from "./api";
 import { Icon } from "./Icon";
 import type { Payee } from "./ledger";
-import { formatMad, LARGE_TRANSFER_CENTIMES, parseAmount } from "./money";
+import { formatMad, parseAmount } from "./money";
 import { initials } from "./names";
 import { useToast } from "./ui";
 
@@ -14,7 +14,6 @@ type Props = {
   accounts: Wallet[];
   /** The account to take the money from, when the transfer starts from one. */
   from?: number;
-  twoFactorOn: boolean;
   onSent: () => void | Promise<void>;
   payees?: Payee[];
   newKey?: () => string;
@@ -36,7 +35,6 @@ export function SendMoney({
   api,
   accounts,
   from,
-  twoFactorOn,
   onSent,
   payees = [],
   newKey = () => crypto.randomUUID(),
@@ -50,7 +48,6 @@ export function SendMoney({
   const [to, setTo] = useState("");
   const [amountText, setAmountText] = useState("");
   const [note, setNote] = useState("");
-  const [code, setCode] = useState("");
   const [recipient, setRecipient] = useState<Recipient | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -64,7 +61,6 @@ export function SendMoney({
   const ownTarget = others.find((account) => account.id === ownTo) ?? others[0];
   const toId = destination === "own" ? (ownTarget?.id ?? 0) : Number(to);
   const amount = parseAmount(amountText);
-  const large = amount.ok && amount.centimes >= LARGE_TRANSFER_CENTIMES;
   const ownIds = new Set(accounts.map((account) => account.id));
   const otherPayees = payees.filter((payee) => !ownIds.has(payee.walletId));
 
@@ -126,7 +122,7 @@ export function SendMoney({
     setError("");
     setBusy(true);
     try {
-      await api.transfer(source.id, toId, amount.centimes, key, large ? code : undefined, note);
+      await api.transfer(source.id, toId, amount.centimes, key, note);
       const name = destination === "own" && ownTarget ? accountName(ownTarget) : (recipient?.name ?? `account ${to}`);
       setSent({ centimes: amount.centimes, to: name });
       toast(`${destination === "own" ? "Moved" : "Sent"} ${formatMad(amount.centimes)} to ${name}.`);
@@ -143,7 +139,6 @@ export function SendMoney({
     setTo("");
     setAmountText("");
     setNote("");
-    setCode("");
     setRecipient(null);
     setKey(newKey());
     setStep("details");
@@ -182,7 +177,6 @@ export function SendMoney({
   }
 
   if (step === "review" && amount.ok && source) {
-    const blocked = large && !twoFactorOn;
     return (
       <form className="send" onSubmit={confirm} noValidate aria-labelledby="send-heading">
         <div className="send-head">
@@ -241,29 +235,12 @@ export function SendMoney({
         {destination === "other" && !recipient?.name && (
           <p className="notice">This person hasn't added a name. Check the account number with them before you send.</p>
         )}
-        {large &&
-          (twoFactorOn ? (
-            <label>
-              2FA code, needed from 5,000.00 MAD
-              <input
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-              />
-            </label>
-          ) : (
-            <p className="notice">
-              Transfers of 5,000.00 MAD or more need two-factor login. Turn it on first, in Settings.
-            </p>
-          ))}
         {error && (
           <p className="error" role="alert">
             {error}
           </p>
         )}
-        <button type="submit" className="primary big" disabled={busy || blocked}>
+        <button type="submit" className="primary big" disabled={busy}>
           {busy ? "Sending…" : `${destination === "own" ? "Move" : "Send"} ${formatMad(amount.centimes)}`}
         </button>
       </form>

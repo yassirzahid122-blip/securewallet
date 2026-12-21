@@ -61,7 +61,7 @@ Reviewed at the end of Phase 3 (Dec 16, 2026).
 - A locked account answers like a wrong password. A correct password alone doesn't reset the count when 2FA is on.
 
 *Two-factor login (TOTP)*
-- Required for 2FA users, for transfers of 5,000 MAD or more, for turning 2FA off, for changing the password with 2FA on, and for every admin route.
+- Required for 2FA users, for turning 2FA off, for changing the password with 2FA on, and for every admin route.
 - Secrets are **encrypted** with Fernet, using a key from the environment.
 - A code is accepted **once** (the last used time step is stored). The user row is locked while a code is checked.
 
@@ -155,7 +155,7 @@ Reviewed at the end of Phase 3 (Dec 16, 2026).
 **What the app does:**
 - **Double spending:** wallet row locks, taken lowest id first, with the balance checked under the lock.
 - **Double payments:** a required `Idempotency-Key`, saved in the same transaction as the transfer.
-- **Large transfers** (5,000 MAD or more) need a fresh 2FA code.
+- **Large transfers** aren't blocked behind a 2FA code (a product choice, to keep payments simple); a large transfer from a new device raises a fraud alert instead.
 - **Transfer bursts:** a per-user rate limit, plus **fraud rules** that raise alerts:
   - more than 5 transfers a minute;
   - more than 5 times the usual amount;

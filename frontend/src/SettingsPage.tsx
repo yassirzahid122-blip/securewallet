@@ -109,7 +109,7 @@ export function SettingsPage({ api, user, onChanged, onPasswordChanged }: Props)
         <SettingRow
           icon="shield"
           title="Two-factor login"
-          detail={on ? "A code from your phone at login and for big payments" : "Needed to send 5,000.00 MAD or more"}
+          detail={on ? "A code from your phone each time you log in" : "Add a code from your phone when you log in"}
           state={on ? "On" : "Off"}
           tone={on ? "good" : "warn"}
           action={open === "two-factor" ? "Close" : on ? "Manage" : starting ? "Preparing…" : "Set up"}
@@ -300,7 +300,7 @@ function TurnOff({ api, onChanged }: { api: Api; onChanged: (user: User) => void
     <form onSubmit={submit} className="panel-form">
       <p className="muted small">
         Turning it off needs your password and a current code, so someone who finds your open session can't switch
-        it off. Payments of 5,000.00 MAD or more are blocked while it's off.
+        it off.
       </p>
       <div className="field-pair">
         <label>

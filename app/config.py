@@ -55,8 +55,6 @@ class Settings(BaseSettings):
     totp_encryption_key: SecretStr
     # The name authenticator apps show next to the codes: the bank the customer sees.
     totp_issuer: str = "Atlas Savings & Trust"
-    # Transfers of at least this many centimes need a 2FA code (500000 = 5,000.00 MAD).
-    large_transfer_amount: int = 500_000
 
     # Brute-force protection. Rate limits (Redis) count requests per IP or user per
     # minute; the lockout (PostgreSQL) counts wrong passwords or codes per account.

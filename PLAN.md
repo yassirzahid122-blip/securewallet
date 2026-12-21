@@ -186,7 +186,7 @@ Done when: a reload keeps the session, a check approval reaches the customer's o
 
 - [x] Arabic (right to left) and French, with English as the default
 - [x] Desktop screenshots of every screen and a short GIF of the demo in the README
-- [ ] Live demo online on free hosting with no card
+- [ ] Live demo online on free hosting with no card (skipped by choice: the README's GIF, screenshots and two-minute local setup show the app; docs/deploy.md keeps the no-card plan)
 - [ ] Public repo (Yassir), leaked tokens revoked (Yassir)
 
 ## Timeline

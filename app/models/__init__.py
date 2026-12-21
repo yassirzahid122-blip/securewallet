@@ -8,6 +8,7 @@ from app.models.check import Check
 from app.models.fraud import FraudAlert
 from app.models.idempotency import IdempotencyKey
 from app.models.message import Message
+from app.models.payee import Payee
 from app.models.user import RefreshToken, User, UserDevice
 from app.models.wallet import LedgerEntry, Transfer, Wallet
 
@@ -18,6 +19,7 @@ __all__ = [
     "IdempotencyKey",
     "LedgerEntry",
     "Message",
+    "Payee",
     "RefreshToken",
     "Transfer",
     "User",

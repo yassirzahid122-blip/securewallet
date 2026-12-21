@@ -32,6 +32,8 @@ class WalletOut(BaseModel):
     status: str
     created_at: datetime
     balance: int = Field(description="Balance in centimes, computed from the ledger")
+    daily_limit: int = Field(description="Most it can send to other people in 24 hours")
+    sent_today: int = Field(description="Sent to other people in the last 24 hours")
 
 
 class DepositRequest(BaseModel):

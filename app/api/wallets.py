@@ -35,6 +35,8 @@ def _out(view: WalletView) -> WalletOut:
         status=w.status,
         created_at=w.created_at,
         balance=view.balance,
+        daily_limit=view.daily_limit,
+        sent_today=view.sent_today,
     )
 
 

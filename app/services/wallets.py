@@ -1,9 +1,10 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models import Transfer, User, Wallet
 from app.repositories import wallets
 from app.security import audit
@@ -31,6 +32,26 @@ class WalletNotActiveError(Exception):
 class WalletView:
     wallet: Wallet
     balance: int
+    daily_limit: int  # most it can send to other people in 24 hours, in centimes
+    sent_today: int  # what it sent to other people in the last 24 hours
+
+
+# The window is the last 24 hours, not "since midnight": no time zone to get wrong, and
+# no midnight reset that lets someone send the limit at 23:59 and again at 00:01.
+DAILY_WINDOW = timedelta(hours=24)
+
+
+def daily_limit(wallet: Wallet) -> int:
+    return wallet.daily_limit or get_settings().daily_send_limit
+
+
+def sent_today(session: Session, wallet: Wallet) -> int:
+    return wallets.sent_to_others_since(session, wallet, datetime.now(UTC) - DAILY_WINDOW)
+
+
+def _view(session: Session, wallet: Wallet) -> WalletView:
+    balance = wallets.balance(session, wallet.id)
+    return WalletView(wallet, balance, daily_limit(wallet), sent_today(session, wallet))
 
 
 @dataclass(frozen=True)
@@ -82,7 +103,7 @@ def create(
         session, "wallet.created", user_id, {"wallet_id": wallet.id, "account_type": account_type}
     )
     session.commit()
-    return WalletView(wallet, 0)
+    return WalletView(wallet, 0, daily_limit(wallet), 0)
 
 
 def get_owned(session: Session, user_id: int, wallet_id: int) -> Wallet:
@@ -98,15 +119,11 @@ def get_owned(session: Session, user_id: int, wallet_id: int) -> Wallet:
 
 
 def view(session: Session, user_id: int, wallet_id: int) -> WalletView:
-    wallet = get_owned(session, user_id, wallet_id)
-    return WalletView(wallet, wallets.balance(session, wallet.id))
+    return _view(session, get_owned(session, user_id, wallet_id))
 
 
 def list_for_user(session: Session, user_id: int) -> list[WalletView]:
-    return [
-        WalletView(wallet, wallets.balance(session, wallet.id))
-        for wallet in wallets.list_for_user(session, user_id)
-    ]
+    return [_view(session, wallet) for wallet in wallets.list_for_user(session, user_id)]
 
 
 def deposit(

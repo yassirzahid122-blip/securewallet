@@ -9,7 +9,14 @@ from app.api.checks import check_not_found, photo_response
 from app.api.deps import Claims, CurrentUser, SessionDep
 from app.api.errors import ApiError
 from app.models import Check, FraudAlert, User
-from app.schemas.admin import AlertOut, AuditEntryOut, ReviewRequest, WalletStatusOut
+from app.schemas.admin import (
+    AlertOut,
+    AuditEntryOut,
+    DailyLimitOut,
+    DailyLimitRequest,
+    ReviewRequest,
+    WalletStatusOut,
+)
 from app.schemas.checks import AdminCheckOut, RejectCheckRequest
 from app.schemas.messages import ConversationOut, MessageIn, MessageOut
 from app.services import admin, checks, messages, wallets
@@ -105,6 +112,22 @@ def unfreeze_wallet(wallet_id: int, admin_user: Admin, session: SessionDep) -> W
     except admin.WalletNotFoundError:
         raise _wallet_not_found() from None
     return WalletStatusOut.model_validate(wallet)
+
+
+@router.put("/wallets/{wallet_id}/daily-limit")
+def set_daily_limit(
+    wallet_id: int, body: DailyLimitRequest, admin_user: Admin, session: SessionDep
+) -> DailyLimitOut:
+    """Set how much one account may send to other people in 24 hours (null: the default)."""
+    try:
+        wallet = admin.set_daily_limit(session, admin_user.id, wallet_id, body.daily_limit)
+    except admin.WalletNotFoundError:
+        raise _wallet_not_found() from None
+    return DailyLimitOut(
+        id=wallet.id,
+        daily_limit=wallets.daily_limit(wallet),
+        custom=wallet.daily_limit is not None,
+    )
 
 
 @router.get("/audit")

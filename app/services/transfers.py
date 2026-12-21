@@ -31,6 +31,13 @@ class InsufficientFundsError(Exception):
     pass
 
 
+class DailyLimitError(Exception):
+    def __init__(self, limit: int, remaining: int) -> None:
+        super().__init__(limit, remaining)
+        self.limit = limit
+        self.remaining = remaining
+
+
 def transfer(
     session: Session,
     user_id: int,
@@ -73,6 +80,14 @@ def transfer(
             raise CurrencyMismatchError
         if wallet_repo.balance(session, source.id) < amount:
             raise InsufficientFundsError
+        # The daily limit is checked under the same lock: two payments sent at once can't
+        # both see "enough left today", because the second waits for the first to commit
+        # and then counts it. Money moved between your own accounts isn't limited.
+        if destination.user_id != source.user_id:
+            limit = wallets.daily_limit(source)
+            sent = wallets.sent_today(session, source)
+            if sent + amount > limit:
+                raise DailyLimitError(limit, max(limit - sent, 0))
 
         # 5. Write the transfer and its two ledger entries.
         movement = record_movement(

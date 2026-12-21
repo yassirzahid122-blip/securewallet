@@ -2,7 +2,7 @@ from collections.abc import Iterable, Sequence
 from datetime import datetime
 
 from sqlalchemy import Row, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from app.models import LedgerEntry, Transfer, Wallet
 
@@ -52,6 +52,26 @@ def balance(session: Session, wallet_id: int) -> int:
     total = session.scalar(
         select(func.coalesce(func.sum(LedgerEntry.amount), 0)).where(
             LedgerEntry.wallet_id == wallet_id
+        )
+    )
+    return int(total or 0)
+
+
+def sent_to_others_since(session: Session, wallet: Wallet, since: datetime) -> int:
+    """Centimes this wallet sent to other people's wallets since `since`.
+
+    Transfers to the owner's own accounts are left out: moving money to your savings
+    isn't spending it.
+    """
+    destination = aliased(Wallet)
+    total = session.scalar(
+        select(func.coalesce(func.sum(Transfer.amount), 0))
+        .join(destination, destination.id == Transfer.to_wallet_id)
+        .where(
+            Transfer.from_wallet_id == wallet.id,
+            Transfer.kind == "transfer",
+            Transfer.created_at >= since,
+            destination.user_id != wallet.user_id,
         )
     )
     return int(total or 0)

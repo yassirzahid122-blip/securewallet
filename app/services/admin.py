@@ -70,6 +70,30 @@ def set_wallet_status(session: Session, admin_id: int, wallet_id: int, status: s
     return wallet
 
 
+def set_daily_limit(session: Session, admin_id: int, wallet_id: int, limit: int | None) -> Wallet:
+    """Give one account its own daily sending limit, or None for the bank's default.
+
+    Locked like a transfer, so a payment in progress finishes under the old limit and the
+    next one sees the new limit.
+    """
+    try:
+        wallet = wallet_repo.lock(session, [wallet_id]).get(wallet_id)
+        if wallet is None or wallet.kind != "user":
+            raise WalletNotFoundError
+        audit.record(
+            session,
+            "admin.daily_limit_changed",
+            admin_id,
+            {"wallet_id": wallet_id, "old": wallet.daily_limit, "new": limit},
+        )
+        wallet.daily_limit = limit
+    except Exception:
+        session.rollback()
+        raise
+    session.commit()
+    return wallet
+
+
 def review_alert(
     session: Session, admin_id: int, alert_id: int, resolution: Resolution, freeze_wallet: bool
 ) -> FraudAlert:

@@ -33,6 +33,7 @@ class Wallet(Base):
         CheckConstraint("account_type IN ('checking', 'savings')", name="account_type"),
         Index("ix_wallets_user_id", "user_id"),
         CheckConstraint("status IN ('active', 'frozen')", name="status"),
+        CheckConstraint("daily_limit > 0", name="daily_limit_positive"),
         # A user wallet has an owner; the system wallet has none.
         CheckConstraint("(kind = 'system') = (user_id IS NULL)", name="owner_matches_kind"),
         # Only one system wallet per currency.
@@ -53,6 +54,9 @@ class Wallet(Base):
     account_type: Mapped[str] = mapped_column(String(10), server_default="checking")
     nickname: Mapped[str | None] = mapped_column(String(40))
     status: Mapped[str] = mapped_column(String(10), server_default="active")
+    # Most this account may send to other people in 24 hours, in centimes. NULL means the
+    # bank's default (settings.daily_send_limit); only an admin sets another value.
+    daily_limit: Mapped[int | None] = mapped_column(BigInteger)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

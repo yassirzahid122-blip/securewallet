@@ -67,6 +67,10 @@ class Settings(BaseSettings):
     # Each check upload is up to 10 MB of photos to decode: a few a minute is plenty.
     check_deposits_per_minute: int = 5
     messages_per_minute: int = 10
+    # Most an account can send to other people in 24 hours (2,000,000 = 20,000.00 MAD),
+    # unless an admin set a different limit on that account. Caps what a thief with a
+    # stolen session can take. Moves between your own accounts don't count.
+    daily_send_limit: int = 2_000_000
     max_failed_logins: int = 5
     lockout_minutes: int = 15
 

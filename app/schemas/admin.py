@@ -1,7 +1,9 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.schemas.wallets import Centimes
 
 
 class AlertOut(BaseModel):
@@ -29,6 +31,17 @@ class WalletStatusOut(BaseModel):
     id: int
     user_id: int | None
     status: str
+
+
+class DailyLimitRequest(BaseModel):
+    # None goes back to the bank's default limit.
+    daily_limit: Centimes | None
+
+
+class DailyLimitOut(BaseModel):
+    id: int
+    daily_limit: int
+    custom: bool = Field(description="False when the account uses the bank's default")
 
 
 class AuditEntryOut(BaseModel):

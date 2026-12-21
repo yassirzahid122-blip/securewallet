@@ -15,6 +15,11 @@ from app.services import idempotency, transfers, wallets
 router = APIRouter(prefix="/transfers", tags=["transfers"])
 
 
+def _mad(centimes: int) -> str:
+    # Integer arithmetic for display too: no float ever touches an amount.
+    return f"{centimes // 100:,}.{centimes % 100:02d} MAD"
+
+
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
@@ -46,6 +51,13 @@ def create_transfer(
     request_hash = idempotency.fingerprint("POST", "/transfers", body.model_dump(mode="json"))
     try:
         return run_idempotent(session, user.id, idempotency_key, request_hash, perform)
+    except transfers.DailyLimitError as error:
+        raise ApiError(
+            status.HTTP_409_CONFLICT,
+            "daily_limit_exceeded",
+            f"This account can send {_mad(error.remaining)} more to other people today "
+            f"(its limit is {_mad(error.limit)} in 24 hours)",
+        ) from None
     except transfers.SameWalletError:
         raise ApiError(
             status.HTTP_422_UNPROCESSABLE_CONTENT,

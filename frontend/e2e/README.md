@@ -26,3 +26,27 @@ npm --prefix frontend run e2e
 The setup seeds the demo customers and makes `e2e-admin@example.com` an admin through
 the command line, as an operator would. Its 2FA secret is kept in
 `e2e/.admin-totp-secret` (git-ignored), so the test can be run again on the same database.
+
+## The README's screenshots
+
+`screenshots.spec.ts` walks through every screen and saves the pictures to
+`docs/images/screens`, plus the frames of the demo GIF. Use a fresh database, so the
+pictures show the demo data only and not what earlier test runs left:
+
+```powershell
+docker compose exec db sh -c 'createdb -U "$POSTGRES_USER" sw_screens'
+$env:POSTGRES_DB = "sw_screens"; $env:REDIS_URL = "redis://localhost:6379/3"
+uv run alembic upgrade head
+uv run uvicorn app.main:app --port 8003
+```
+
+Then, in a second terminal with the same two variables set:
+
+```powershell
+$env:API_URL = "http://localhost:8003"
+npm --prefix frontend run screenshots
+uv run python scripts/make_demo_gif.py
+```
+
+Its admin's 2FA secret goes to `e2e/.admin-totp-secret-screens`, so it never mixes with
+the end-to-end database's.

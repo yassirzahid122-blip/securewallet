@@ -5,7 +5,10 @@
 A wallet and payments REST API in Python, built to be hard to break: no double charges,
 no lost or invented money under heavy concurrency, and the security a real payments
 service needs. On top of it, a web app for an invented demo bank, **Atlas Savings &
-Trust**: checking and savings accounts, transfers, mobile check deposits and help.
+Trust**: checking and savings accounts, transfers, mobile check deposits and help, in
+English, French and Arabic.
+
+![Demo: Ali sends 250 MAD to Sara, deposits a check, the bank approves it, and Ali's open page shows the news at once](docs/images/demo.gif)
 
 **Stack:** Python 3.12, FastAPI, PostgreSQL 17, SQLAlchemy 2, Alembic, Redis, pytest with
 Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScript, Vite, Vitest.
@@ -13,7 +16,7 @@ Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScrip
 | In numbers | |
 | --- | --- |
 | Transfers fired at the same moment, money lost or created | 500, **0 centimes** in every run |
-| Tests, run on every push | **240** for the API, against real PostgreSQL and Redis; **103** for the web app |
+| Tests, run on every push | **336** for the API, against real PostgreSQL and Redis; **153** for the web app, plus a Playwright end-to-end story |
 | OWASP API Security Top 10 (2023) risks reviewed | **10 / 10** |
 | Checks on every push | Ruff, mypy strict, Bandit, pip-audit, pytest; TypeScript, Vitest, npm audit |
 
@@ -156,6 +159,8 @@ bank, no real money):
 - **Settings:** your name, two-factor login, password and recent sign-ins.
 - **Bank admin:** fraud alerts, check reviews with both photos, customer messages, and
   each account's daily limit.
+- **Three languages:** English, French and Arabic, right to left, with amounts and dates
+  written the way each one writes them (1,234.50 / 1 234,50 / 1.234,50 MAD).
   Light and dark themes; it works on a phone too.
 It needs [Node.js](https://nodejs.org/) 22.12 or later. With the API running:
 
@@ -169,10 +174,28 @@ npm --prefix frontend run dev
 
 Open http://localhost:5173 and log in as `demo-ali@example.com`.
 
-![The Atlas Savings & Trust dashboard: the total across accounts, each account, a check being reviewed and help](docs/images/web-app.png)
+| | |
+| --- | --- |
+| ![Dashboard](docs/images/screens/dashboard.png) **Dashboard** | ![Account](docs/images/screens/account.png) **Account page** |
+| ![Receipt](docs/images/screens/receipt.png) **A movement's receipt** | ![Transfer review](docs/images/screens/transfer-review.png) **Transfer: the review shows whose account it is** |
+| ![Requests](docs/images/screens/payments-requests.png) **Money requests** | ![Scheduled transfers](docs/images/screens/payments-scheduled.png) **Scheduled transfers** |
+| ![Payees](docs/images/screens/payments-payees.png) **Saved payees** | ![Cards](docs/images/screens/cards.png) **Virtual cards** |
+| ![Insights](docs/images/screens/insights.png) **Insights** | ![Deposit](docs/images/screens/deposit.png) **Deposit a check** |
+| ![Help](docs/images/screens/help.png) **Built-in help** | ![Messages](docs/images/screens/help-messages.png) **Messages with the bank** |
+| ![Settings](docs/images/screens/settings.png) **Settings** | ![Login](docs/images/screens/login.png) **Log in** |
+| ![Admin alerts](docs/images/screens/admin-alerts.png) **Bank admin: fraud alerts** | ![Admin checks](docs/images/screens/admin-checks.png) **Bank admin: check reviews** |
+| ![Admin messages](docs/images/screens/admin-messages.png) **Bank admin: answering customers** | ![Admin limits](docs/images/screens/admin-limits.png) **Bank admin: daily limits** |
+| ![Arabic dashboard](docs/images/screens/dashboard-arabic.png) **In Arabic, right to left** | ![Dark dashboard](docs/images/screens/dashboard-dark.png) **Dark theme** |
 
-- **Tokens stay in memory**, never in `localStorage`, so a script injected into the page
-  can't read a refresh token. Reloading the page logs you out; that's the trade-off.
+<img src="docs/images/screens/phone.png" alt="The dashboard on a phone" width="260">
+
+These pictures and the GIF are made by a script, so they're redone after any change to
+the screens: `npm --prefix frontend run screenshots` against an API on its own database
+(steps in `frontend/e2e/README.md`), then `uv run python scripts/make_demo_gif.py`.
+
+- **No token is readable by scripts.** The access token stays in memory and the refresh
+  token in an HttpOnly, SameSite=Strict cookie, never in `localStorage`, so a script
+  injected into the page can't steal either. Reloading the page keeps you logged in.
 - **One refresh at a time.** When the 15-minute access token expires, parallel requests
   wait for a single refresh. Two refreshes would reuse one refresh token, and the API
   treats that as theft and ends every session.

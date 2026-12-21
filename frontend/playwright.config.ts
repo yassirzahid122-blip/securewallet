@@ -7,6 +7,7 @@ const PORT = Number(env.E2E_PORT ?? 5175); // not 5173, so it never meets a dev 
 
 export default defineConfig({
   testDir: "./e2e",
+  testIgnore: "screenshots.spec.ts", // README pictures: npm run screenshots
   globalSetup: "./e2e/global-setup.ts",
   fullyParallel: false, // one story, step by step, on one database
   forbidOnly: Boolean(env.CI),

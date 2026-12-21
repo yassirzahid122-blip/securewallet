@@ -7,7 +7,10 @@ import { existsSync, writeFileSync } from "node:fs";
 
 import { ADMIN, ADMIN_PASSWORD, API, api, login, totp } from "./helpers";
 
-export const ADMIN_SECRET_FILE = "e2e/.admin-totp-secret"; // git-ignored, test-only
+// Git-ignored, test-only. Each database has its own admin, so its own file: the
+// screenshot run (playwright.screenshots.config.ts) uses another one.
+const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+export const ADMIN_SECRET_FILE = env.ADMIN_SECRET_FILE ?? "e2e/.admin-totp-secret";
 
 export default async function globalSetup(): Promise<void> {
   const cli = (...args: string[]) => execFileSync("uv", ["run", "python", "-m", "app.cli", ...args], { cwd: "..", stdio: "inherit" });

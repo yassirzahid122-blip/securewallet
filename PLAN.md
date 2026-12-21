@@ -185,7 +185,7 @@ Done when: a reload keeps the session, a check approval reaches the customer's o
 ### Phase 10 — Polish and delivery
 
 - [x] Arabic (right to left) and French, with English as the default
-- [ ] Desktop screenshots of every screen and a short GIF of the demo in the README
+- [x] Desktop screenshots of every screen and a short GIF of the demo in the README
 - [ ] Live demo online on free hosting with no card
 - [ ] Public repo (Yassir), leaked tokens revoked (Yassir)
 

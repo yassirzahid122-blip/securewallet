@@ -54,7 +54,7 @@ pre{overflow-x:auto;background:var(--code);padding:14px 16px;margin:0;border-rad
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 .fence{margin:14px 0 0;font-size:14px;color:var(--soft);border-top:1px dashed var(--hair);padding-top:10px}
 /* phase track */
-.track{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:3px solid var(--rule);border-bottom:1px solid var(--rule)}
+.track{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-top:3px solid var(--rule);border-bottom:1px solid var(--rule)}
 @media(max-width:760px){.track{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .track a{display:block;padding:12px 12px 14px 0;text-decoration:none;border-bottom:1px solid var(--hair)}
 .track .n{font-weight:800;font-size:15px}
@@ -106,13 +106,13 @@ footer{color:var(--soft);font-size:14px}
  <div class="wrap top">
   <div>
    <h1>SecureWallet progress</h1>
-   <p class="meta">Python wallet and payments API · updated Dec 18, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
-   <p class="verdict">Phase 6 is done, and with it every phase in the plan: a small React app logs in with 2FA, shows the balance next to the ledger it comes from, sends money without double charges, and lets an admin review fraud alerts.</p>
+   <p class="meta">Python wallet and payments API · updated Dec 21, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
+   <p class="verdict">Phase 7 turned the web app into a demo bank, Atlas Savings &amp; Trust: several checking and savings accounts, transfers between them, mobile check deposits that an admin approves, and help with secure messages to the bank.</p>
    <div class="figs">
-    <div><b>7 of 7</b><span>phases done</span></div>
-    <div><b>233</b><span>tests passing</span></div>
+    <div><b>8 of 8</b><span>phases done</span></div>
+    <div><b>345</b><span>tests passing</span></div>
     <div><b>0</b><span>centimes lost under load</span></div>
-    <div><b>47</b><span>commits pushed</span></div>
+    <div><b>69</b><span>commits pushed</span></div>
    </div>
   </div>
 
@@ -132,6 +132,42 @@ footer{color:var(--soft);font-size:14px}
 
 <main class="band" style="padding-top:0">
  <div class="wrap">
+
+ <section class="panel" id="phase-7">
+  <div class="head">
+   <h2>Phase 7 · Banking features</h2>
+   <span class="tag">Done Dec 21, 2026</span>
+  </div>
+  <p><b>Done when</b> tests show a check is credited once even when two admins approve it at the same moment, nobody can see another user's check photos or messages, a file that isn't a JPEG or PNG is refused, and the ledger still sums to the total deposited. <b>Result:</b> all four are covered by integration tests against real PostgreSQL; 241 API tests and 104 web tests pass, and CI run <a href="https://github.com/yassirzahid122-blip/securewallet/actions/runs/50772901495">50772901495</a> is green.</p>
+
+  <h3>What was built</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-7"></tbody></table></div>
+
+  <h3>Used by hand, in the browser</h3>
+  <p>Vite on port 5174 against a separate preview database seeded with the new demo data, so local data stayed untouched.</p>
+  <div class="tbl"><table class="stack"><thead><tr><th>Step</th><th>What happened</th></tr></thead><tbody id="live-7"></tbody></table></div>
+
+  <div class="cols">
+   <div>
+    <h3>Checks that passed</h3>
+    <ul class="checks" id="checks-7"></ul>
+   </div>
+   <div>
+    <h3>Try it yourself</h3>
+    <div class="copy"><span style="color:var(--soft);font-size:14px">Fresh demo data, then the web app</span><button class="cp" data-for="cmd7" type="button">Copy</button></div>
+<pre id="cmd7">docker compose down -v
+docker compose up -d
+docker compose exec api python -m app.cli seed-demo
+npm --prefix frontend run dev</pre>
+    <p style="margin-top:12px;font-size:15px;color:var(--soft)">The first line deletes your local data. Log in as <code>demo-ali@example.com</code> with <code>demo-password-123</code>: move money to the Emergency fund, deposit a photo of a check, and ask Help "when will my check clear?".</p>
+    <h3>Things to know</h3>
+    <ul class="notes" id="notes-7"></ul>
+   </div>
+  </div>
+
+  <h3>Be ready to explain</h3>
+  <dl id="explain-7"></dl>
+ </section>
 
  <section class="panel" id="phase-6">
   <div class="head">
@@ -449,11 +485,47 @@ uv run pytest</pre>
 const repo='https://github.com/yassirzahid122-blip/securewallet/commit/';
 const phases=[
  ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","done"],["3","Security","done"],
- ["4","Delivery","done"],["5","Documentation","done"],["6","Frontend (optional)","done"]];
+ ["4","Delivery","done"],["5","Documentation","done"],["6","Frontend (optional)","done"],["7","Banking features","done"]];
 document.getElementById('track').innerHTML=phases.map(([n,t,s])=>
  `<a href="${s==='done'?'#phase-'+n:'#track'}" class="${s}"><span class="n">Phase ${n}</span><span class="t">${t}</span><span class="s">${s==='done'?'Done':s==='next'?'Up next':'Not started'}</span><div class="bar"></div></a>`).join('');
 
 const data={
+ "7":{
+ "tasks":[
+  ["Plan Phase 7","The phase, its tasks and its Done-when check in PLAN.md, plus the checks and messages tables in the data model.","570b749"],
+  ["Several accounts","Up to 5 accounts per user, checking or savings, each with a nickname. The count runs under a lock on the user's row, so 10 requests at once open exactly 5.","fd88177"],
+  ["Mobile check deposits","Photos decoded and saved again as fresh JPEGs; a check stays pending until an admin approves it, and approval locks the check row so it credits once.","8105b29"],
+  ["Secure messages","One conversation per customer with the bank; the customer routes take no id, so there is nothing to change in the URL.","a1fb0d2"],
+  ["Demo data and fraud rules","Every demo user gets a savings account filled monthly and Ali has a check waiting. Moves between your own accounts skip the fraud rules.","4800307"],
+  ["Bank name in authenticator apps","The TOTP issuer is now Atlas Savings &amp; Trust.","48f23f2"],
+  ["Web helpers","API client for accounts, checks (multipart upload, photos fetched with the token) and messages; help.ts with ready answers found by keywords.","3fb4139"],
+  ["Web app as a bank","Dashboard, account pages, Transfer, Deposit a check, Help, Settings in place of the Security tab, and Bank admin with check reviews and an inbox.","5e6d6b5"],
+  ["Docs","README and screenshot for the demo bank; Phase 7 ticked.","990a098"]],
+ "live":[
+  ["Dashboard","Ali sees 31,728.50 MAD across Everyday and Emergency fund, a 30-day chart of the total, and 1 check of 1,250.00 MAD being reviewed."],
+  ["Move to savings","500.00 MAD from Everyday to Emergency fund: the review step skipped the name check, then \"Money moved\" and both balances changed."],
+  ["Deposit a check","Both photos previewed, 875.00 MAD submitted, listed as \"Being reviewed\", and the stored photos came back as clean JPEGs."],
+  ["Help","\"when will my check clear?\" first got the how-to answer: fixed the keywords and added that question as a test. \"can I get a mortgage\" had no answer and became a message draft to the bank."],
+  ["Phone, 375 px","All five tabs fit the bottom bar and nothing scrolls sideways. Fixed: the accounts list showed above the total card."]],
+ "checks":[
+  ["uv run pytest","241 passed: 81 unit, 160 integration"],
+  ["Two admins approve one check at once","8 parallel requests: one 200, seven 409, credited once, ledger sums to 0"],
+  ["A script, a PDF and a broken PNG as photos","All refused with 422 bad_photo; GPS EXIF data removed from real photos"],
+  ["Someone else's check photo or messages","404 and an empty list"],
+  ["Web app","104 Vitest tests, TypeScript strict, build 94 kB gzip, npm audit 0 vulnerabilities"],
+  ["Ruff, mypy strict, Bandit, pip-audit","All clean"]],
+ "notes":[
+  "<b>Atlas Savings &amp; Trust is invented</b> and marked \"Demo bank, no real money\" on every page. The GitHub project is still SecureWallet.",
+  "Your local database still has the old demo data (one account each). Reset and seed again to see savings accounts and a pending check.",
+  "Help has no AI: its answers are written in <code>frontend/src/help.ts</code>, so they are always right about this bank's rules and cost nothing.",
+  "To review checks, an admin must log in with a 2FA code: <code>python -m app.cli make-admin you@example.com</code>, turn 2FA on in Settings, log in again."],
+ "explain":[
+  ["How do you stop a check being credited twice?","Approval locks the check row with SELECT ... FOR UPDATE. A second admin waits, then sees the status is approved and gets 409. A database rule also ties approved to exactly one ledger movement."],
+  ["Why re-save uploaded photos instead of storing them as sent?","Decoding proves the file really is an image, re-saving drops metadata such as GPS location, and Pillow's pixel limit stops decompression bombs."],
+  ["Why can't two quick requests open a sixth account?","Counting and inserting happen after locking the user's row, so the second request waits and then counts the first one's account."],
+  ["Why skip fraud rules between your own accounts?","The money never leaves the customer, so a thief could only move it around; flagging it would just make noise for the admins."],
+  ["Why is the help built in and not an AI?","For fixed rules like limits and check holds, written answers are always right, free and private. Anything personal goes to a person through messages."]]
+ },
  "6":{
  "tasks": [
   [
@@ -1176,6 +1248,7 @@ for(const [n,d] of Object.entries(data)){
  document.getElementById('notes-'+n).innerHTML=d.notes.map(x=>`<li>${x}</li>`).join('');
  document.getElementById('explain-'+n).innerHTML=d.explain.map(([q,a])=>`<dt>${q}</dt><dd>${a}</dd>`).join('');
 }
+document.getElementById('live-7').innerHTML=data["7"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-6').innerHTML=data["6"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-5').innerHTML=data["5"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-4').innerHTML=data["4"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');

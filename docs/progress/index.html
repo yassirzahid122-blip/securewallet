@@ -54,7 +54,7 @@ pre{overflow-x:auto;background:var(--code);padding:14px 16px;margin:0;border-rad
 .pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
 .fence{margin:14px 0 0;font-size:14px;color:var(--soft);border-top:1px dashed var(--hair);padding-top:10px}
 /* phase track */
-.track{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));border-top:3px solid var(--rule);border-bottom:1px solid var(--rule)}
+.track{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));border-top:3px solid var(--rule);border-bottom:1px solid var(--rule)}
 @media(max-width:760px){.track{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .track a{display:block;padding:12px 12px 14px 0;text-decoration:none;border-bottom:1px solid var(--hair)}
 .track .n{font-weight:800;font-size:15px}
@@ -107,12 +107,12 @@ footer{color:var(--soft);font-size:14px}
   <div>
    <h1>SecureWallet progress</h1>
    <p class="meta">Python wallet and payments API · updated Dec 21, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
-   <p class="verdict">Phase 7 turned the web app into a demo bank, Atlas Savings &amp; Trust: several checking and savings accounts, transfers between them, mobile check deposits that an admin approves, and help with secure messages to the bank.</p>
+   <p class="verdict">Phase 8 added the money features a real bank app has: a daily sending limit, saved payees, scheduled transfers paid by a worker, money requests, savings goals, virtual debit cards, spending insights and monthly PDF statements, each safe when two things happen at once.</p>
    <div class="figs">
-    <div><b>8 of 8</b><span>phases done</span></div>
-    <div><b>343</b><span>tests passing</span></div>
+    <div><b>9 of 11</b><span>phases done</span></div>
+    <div><b>426</b><span>tests passing</span></div>
     <div><b>0</b><span>centimes lost under load</span></div>
-    <div><b>69</b><span>commits pushed</span></div>
+    <div><b>87</b><span>commits pushed</span></div>
    </div>
   </div>
 
@@ -132,6 +132,41 @@ footer{color:var(--soft);font-size:14px}
 
 <main class="band" style="padding-top:0">
  <div class="wrap">
+
+ <section class="panel" id="phase-8">
+  <div class="head">
+   <h2>Phase 8 · Money features</h2>
+   <span class="tag">Done Dec 21, 2026</span>
+  </div>
+  <p><b>Done when</b> tests show two runs of the same scheduled transfer at the same moment pay once, a payment that would pass the daily limit is refused even when sent in parallel, a request can't be paid twice, a frozen card blocks payments, and the ledger still sums to the total deposited. <b>Result:</b> all five are covered by integration tests against real PostgreSQL. 302 API tests and 124 web tests pass, and CI run <a href="https://github.com/yassirzahid122-blip/securewallet/actions/runs/50787483816">50787483816</a> is green.</p>
+
+  <h3>What was built</h3>
+  <div class="tbl"><table class="stack"><thead><tr><th>Task</th><th>What it adds</th><th>Commit</th></tr></thead><tbody id="tasks-8"></tbody></table></div>
+
+  <h3>Used by hand, in the browser</h3>
+  <p>The preview database was migrated to the new schema (0015 to 0020), and demo Ali got a payee, a card, a monthly rent payment, a goal and a request from Sara.</p>
+  <div class="tbl"><table class="stack"><thead><tr><th>Step</th><th>What happened</th></tr></thead><tbody id="live-8"></tbody></table></div>
+
+  <div class="cols">
+   <div>
+    <h3>Checks that passed</h3>
+    <ul class="checks" id="checks-8"></ul>
+   </div>
+   <div>
+    <h3>Try it yourself</h3>
+    <div class="copy"><span style="color:var(--soft);font-size:14px">Update the database, then the web app</span><button class="cp" data-for="cmd8" type="button">Copy</button></div>
+<pre id="cmd8">docker compose up -d --build
+docker compose exec api alembic upgrade head
+npm --prefix frontend run dev</pre>
+    <p style="margin-top:12px;font-size:15px;color:var(--soft)">Your data stays: the migrations only add tables and columns. Log in as <code>demo-ali@example.com</code> with <code>demo-password-123</code>, open Cards and get a card, freeze it and try a payment, then schedule a transfer for today and watch the worker pay it within a minute.</p>
+    <h3>Things to know</h3>
+    <ul class="notes" id="notes-8"></ul>
+   </div>
+  </div>
+
+  <h3>Be ready to explain</h3>
+  <dl id="explain-8"></dl>
+ </section>
 
  <section class="panel" id="phase-7">
   <div class="head">
@@ -485,11 +520,58 @@ uv run pytest</pre>
 const repo='https://github.com/yassirzahid122-blip/securewallet/commit/';
 const phases=[
  ["0","Setup","done"],["1","Accounts and ledger","done"],["2","Reliability","done"],["3","Security","done"],
- ["4","Delivery","done"],["5","Documentation","done"],["6","Frontend (optional)","done"],["7","Banking features","done"]];
+ ["4","Delivery","done"],["5","Documentation","done"],["6","Frontend (optional)","done"],["7","Banking features","done"],
+ ["8","Money features","done"],["9","Platform","next"],["10","Polish and delivery",""]];
 document.getElementById('track').innerHTML=phases.map(([n,t,s])=>
  `<a href="${s==='done'?'#phase-'+n:'#track'}" class="${s}"><span class="n">Phase ${n}</span><span class="t">${t}</span><span class="s">${s==='done'?'Done':s==='next'?'Up next':'Not started'}</span><div class="bar"></div></a>`).join('');
 
 const data={
+ "8":{
+  tasks:[
+   ["Daily sending limit","20,000 MAD to other people in any 24 hours, per account. Checked after the wallet lock, so parallel payments queue and can't pass it together. Moves between your own accounts don't count. Admins change it per account, and every change is audited.","5f073b8"],
+   ["No hidden text direction","Names, notes and messages refuse the Unicode characters that flip text direction, which could make \"Sara\" display as a different name.","1f42253"],
+   ["Saved payees","A nickname for an account number (\"Landlord\"), checked to exist and not to be your own. Up to 50, one per account.","3a650c3"],
+   ["Scheduled transfers","Once, weekly or monthly (the 31st becomes the month's last day). A worker container pays what's due every minute. A failed run is saved with its reason and the schedule tries again next time.","9924723"],
+   ["Money requests","Ask someone for an amount; they pay from the account they pick, or decline. Paying locks the request row, then the wallets, and marks it paid in the transfer's own transaction.","44dbc74"],
+   ["Savings goals","A target amount and an optional date on a savings account. Progress is the balance from the ledger.","26d40f2"],
+   ["Virtual debit cards","One per checking account, stored as last four digits and expiry only. Freeze, a per-payment limit, and demo shop payments as a new ledger kind, card, with an Idempotency-Key.","84f95fc"],
+   ["Spending insights","A month's money in and out, and money out by category, from readable keyword rules on the payment note.","4694800"],
+   ["Monthly PDF statements","Opening balance, every movement with a running balance, and the closing balance, which must equal the ledger's own sum or no PDF is made.","cb117ff"],
+   ["Web app screens","Payments (requests, scheduled, payees), Cards, Insights, the limit, goal and statements on each account page, saved payees first on Transfer, and a Limits tab for admins.","c0c439b"]],
+  live:[
+   ["Payments, Requests","Sara's request for 180.00 MAD for padel showed under \"Asked of you\", with a Pay button and the account to pay from."],
+   ["Payments, Scheduled","\"To Landlord, every month, next on 1 January 2027. Rent\", 4,000.00 MAD, with Cancel."],
+   ["Cards, freeze","The switch turned the card grey with a Frozen badge. A 120.00 MAD shop payment was refused: \"This card is frozen\". Unfrozen again."],
+   ["Insights, December","Food and drink 1,328.75, Going out 794.25, Shopping 599.00, Transport 323.00. They add up to the 3,045.00 money out."],
+   ["Emergency fund","Goal 6,250.00 of 25,000.00: 18,750.00 to go by 1 September 2027, about 2,343.75 a month, and 20,000.00 of daily limit left."],
+   ["Fixed while looking","Account dropdowns pushed out of narrow cards, the three totals on Insights were squeezed into a row, and an empty limit box offered to \"Remove limit\" when there was none."]],
+  checks:[
+   ["Daily limit, 10 payments of 3,000 MAD at once","Exactly 6 went through and 4 were refused, never more than the limit"],
+   ["4 workers on 10 due schedules at once","Exactly 10 runs paid, none twice, and the ledger summed to 0"],
+   ["One request paid 5 times at once","One 200, four 409 request_not_pending, money moved once"],
+   ["Frozen card","Payment refused with card_frozen; unfrozen, it pays"],
+   ["Ledger invariants and concurrency suites","Still pass: 200 transfers never overdraw or deadlock"],
+   ["uv run pytest","302 passed (102 unit, 200 integration)"],
+   ["npm --prefix frontend test","124 passed, and the production build succeeds"],
+   ["Ruff, mypy strict, Bandit, pip-audit, npm audit","All clean, 80 source files"],
+   ["Migrations 0015 to 0020","Each upgraded, downgraded and upgraded again; alembic check finds nothing missing"]],
+  notes:[
+   "Docker Compose now starts a fourth container, <code>worker</code>. Without it, scheduled transfers wait until it runs.",
+   "Scheduled dates are in UTC, like the worker. A payment for \"today\" goes out within a minute.",
+   "Card payments are pretend shop payments: money goes to the system wallet, which stands for the outside world, just as deposits come from it.",
+   "Insights categories are keyword rules, not AI. \"Train tickets\" is Transport because Transport is checked before Going out.",
+   "Phase 9 is next: the refresh token in an HttpOnly cookie (so a reload no longer logs you out), live updates, a support role, Prometheus and Grafana, and Playwright tests in CI."],
+  explain:[
+   ["How does the daily limit stay right when payments arrive at the same time?","The sum of the last 24 hours is read after the source wallet is locked. A second payment from that account waits for the lock, then sees the first one in the sum. Checking before the lock would let both see the same old total and pass together."],
+   ["Why a rolling 24 hours and not since midnight?","With a midnight reset, someone could send the full limit at 23:59 and again at 00:01. A rolling window always means \"no more than X in any 24 hours\"."],
+   ["How can two workers run at once without paying a schedule twice?","Each picks the next due schedule with FOR UPDATE SKIP LOCKED: a row another worker holds is skipped, not waited for. And each payment inserts a row unique on (schedule, date) in the same transaction, so even a retry or a bug can't pay one date twice: the database refuses the second row."],
+   ["Why does a failed scheduled run get its own transaction?","The payment's transaction is rolled back when it fails, so the failure record and the audit entry are saved in a new one. Otherwise the failure would vanish with the rollback."],
+   ["How is a request paid only once?","Paying locks the request row first (SELECT … FOR UPDATE), checks it's still pending, then locks the wallets and makes the transfer. The request is marked paid inside that same transaction. A second click waits for the lock, then sees \"paid\" and gets 409."],
+   ["Why lock the request before the wallets?","Every path takes locks in the same order (request, then wallets lowest id first), so two operations can never hold one lock each and wait for the other, which is a deadlock."],
+   ["Why not store the full card number?","If it isn't stored, it can't leak. The app only needs to show which card it is, so the last four digits and the expiry are enough. They come from <code>secrets</code>, not <code>random</code>, which is predictable."],
+   ["How can a PDF statement prove it matches the account?","The opening balance is the sum of the ledger rows before the month, and each line adds one row. At the end, the running total is compared with the ledger's own sum. If they ever differ, no statement is produced."],
+   ["Why do moves between your own accounts not count as spending or against the limit?","The money is still yours. Counting it would push saving into \"spending\" and let a transfer to your own savings block a real payment."]]
+ },
  "7":{
  "tasks":[
   ["Plan Phase 7","The phase, its tasks and its Done-when check in PLAN.md, plus the checks and messages tables in the data model.","570b749"],
@@ -1250,6 +1332,7 @@ for(const [n,d] of Object.entries(data)){
  document.getElementById('notes-'+n).innerHTML=d.notes.map(x=>`<li>${x}</li>`).join('');
  document.getElementById('explain-'+n).innerHTML=d.explain.map(([q,a])=>`<dt>${q}</dt><dd>${a}</dd>`).join('');
 }
+document.getElementById('live-8').innerHTML=data["8"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-7').innerHTML=data["7"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-6').innerHTML=data["6"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');
 document.getElementById('live-5').innerHTML=data["5"].live.map(([a,b])=>`<tr><td>${a}</td><td>${b}</td></tr>`).join('');

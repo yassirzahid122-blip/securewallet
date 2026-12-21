@@ -4,7 +4,8 @@
 
 A wallet and payments REST API in Python, built to be hard to break: no double charges,
 no lost or invented money under heavy concurrency, and the security a real payments
-service needs.
+service needs. On top of it, a web app for an invented demo bank, **Atlas Savings &
+Trust**: checking and savings accounts, transfers, mobile check deposits and help.
 
 **Stack:** Python 3.12, FastAPI, PostgreSQL 17, SQLAlchemy 2, Alembic, Redis, pytest with
 Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScript, Vite, Vitest.
@@ -12,7 +13,7 @@ Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScrip
 | In numbers | |
 | --- | --- |
 | Transfers fired at the same moment, money lost or created | 500, **0 centimes** in every run |
-| Tests, run on every push | **215** for the API, against real PostgreSQL and Redis; **70** for the web app |
+| Tests, run on every push | **241** for the API, against real PostgreSQL and Redis; **104** for the web app |
 | OWASP API Security Top 10 (2023) risks reviewed | **10 / 10** |
 | Checks on every push | Ruff, mypy strict, Bandit, pip-audit, pytest; TypeScript, Vitest, npm audit |
 
@@ -37,6 +38,13 @@ Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScrip
   5 wrong passwords, and fraud rules that raise alerts for an admin to review.
 - **Audit and ownership.** An insert-only audit log, and every endpoint checks that you
   own the wallet you touch (someone else's wallet answers 404, as if it didn't exist).
+- **Several accounts.** Up to five per person, checking or savings, each with a name.
+  Money moves between them through the same ledger, locks and idempotency as any payment.
+- **Mobile check deposits.** Photos of both sides are decoded and saved again as fresh
+  JPEGs (a fake image is refused, phone GPS data is dropped, decompression bombs are
+  blocked). The check stays pending until an admin approves it, and approval locks the
+  check's row, so two admins clicking at once credit it once.
+- **Secure messages** between a customer and the bank, answered by an admin.
 
 ## Run it
 
@@ -60,7 +68,7 @@ http://localhost:8000/docs.
 ## Try it in two minutes
 
 In a second terminal, create five demo users with names and three months of history
-(salaries, rent and everyday payments between friends, each with a note):
+(salaries, rent, monthly savings and everyday payments between friends, each with a note):
 
 ```powershell
 docker compose exec api python -m app.cli seed-demo
@@ -68,19 +76,21 @@ docker compose exec api python -m app.cli seed-demo
 
 ```text
 Demo users created:
-  demo-ali@example.com     wallet 2      30,103.75 MAD
-  demo-sara@example.com    wallet 3      21,128.75 MAD
-  demo-youssef@example.com wallet 4      25,066.50 MAD
-  demo-imane@example.com   wallet 5      50,071.00 MAD
-  demo-karim@example.com   wallet 6      37,130.00 MAD
+  demo-ali@example.com     checking wallet 2         25,728.50 MAD
+  demo-ali@example.com     savings  wallet 3          6,000.00 MAD
+  demo-sara@example.com    checking wallet 4         16,172.75 MAD
+  demo-sara@example.com    savings  wallet 5          4,500.00 MAD
+  ...
 Password for all of them: demo-password-123
 ```
 
-Your wallet numbers will differ. Then, in [Swagger](http://localhost:8000/docs):
+Each person has an "Everyday" checking account and a savings account with a goal, and Ali
+has a check waiting for review. Your wallet numbers will differ. Then, in
+[Swagger](http://localhost:8000/docs):
 
 1. Click **Authorize**, enter `demo-ali@example.com` and `demo-password-123`, then
    **Authorize** again.
-2. `GET /wallets` shows Ali's wallet and balance, in centimes (`3010375`); `GET /wallets/{wallet_id}/history`
+2. `GET /wallets` shows Ali's two accounts and their balances, in centimes (`2572850`); `GET /wallets/{wallet_id}/history`
    shows his salaries and payments, each with a note and the other person's short name ("Sara B.").
 3. `POST /transfers` with an `Idempotency-Key` (any UUID) sends money to Sara's wallet.
    Send it again with the same key: same answer, no second payment.
@@ -97,16 +107,23 @@ again.
 
 ## Web app
 
-A React app on top of the API, laid out like a banking app:
+A React app on top of the API for **Atlas Savings & Trust**, an invented demo bank (no real
+bank, no real money):
 
-- **Home:** the balance with a 30-day chart, a button that hides every amount, this
-  month's totals, and the activity feed with search, filters and a CSV statement. Each
-  movement opens a details panel with a receipt you can print or save as PDF.
-- **Send money in three steps:** details (with recent payees and an optional note), a
-  review that shows whose wallet the number belongs to ("Sara B."), then a confirmation.
-- **Security:** your name, two-factor login (scan a QR code, confirm with a first code),
-  password change, and your recent sign-ins from the audit log, with failed ones flagged.
-- **Admins** review fraud alerts. Light and dark themes; it works on a phone too.
+- **Dashboard:** the total across all your accounts with a 30-day chart, each account with
+  its balance, recent activity from all of them, checks being reviewed, and a button that
+  hides every amount. Open a new checking or savings account from here.
+- **Account pages:** one per account, with its activity, search, filters, a CSV statement,
+  and a details panel per movement with a receipt you can print or save as PDF.
+- **Transfer in three steps:** from any account, to one of your own or to someone else's
+  account number; the review shows whose account it is ("Sara B.") before money moves.
+- **Deposit a check:** the amount and a photo of each side (on a phone, the camera opens),
+  then follow it from "Being reviewed" to "Approved".
+- **Help:** instant answers to common questions, written in the app (no AI, nothing sent
+  anywhere), and secure messages with the bank when they're not enough.
+- **Settings:** your name, two-factor login, password and recent sign-ins.
+- **Bank admin:** fraud alerts, check reviews with both photos, and customer messages.
+  Light and dark themes; it works on a phone too.
 It needs [Node.js](https://nodejs.org/) 22.12 or later. With the API running:
 
 ```powershell
@@ -119,7 +136,7 @@ npm --prefix frontend run dev
 
 Open http://localhost:5173 and log in as `demo-ali@example.com`.
 
-![The wallet page: the balance, the send form and the ledger](docs/images/web-app.png)
+![The Atlas Savings & Trust dashboard: the total across accounts, each account, a check being reviewed and help](docs/images/web-app.png)
 
 - **Tokens stay in memory**, never in `localStorage`, so a script injected into the page
   can't read a refresh token. Reloading the page logs you out; that's the trade-off.
@@ -298,7 +315,7 @@ uv run pytest
 | Tests | What they prove |
 | --- | --- |
 | 81 unit tests | Ledger entries, amount validation, password hashing, JWTs, TOTP, short names, client IP, security headers, settings |
-| 134 integration tests, real PostgreSQL and Redis | Transfers and notes, idempotency, ownership (404 on others' wallets), the recipient name check, 2FA, sessions and token reuse, lockout, rate limits, audit log and sign-in activity, fraud alerts, admin routes, demo seed |
+| 160 integration tests, real PostgreSQL and Redis | Transfers and notes, several accounts, check deposits (fake images, duplicates, two approvals at once), messages, idempotency, ownership (404 on others' wallets), the recipient name check, 2FA, sessions and token reuse, lockout, rate limits, audit log and sign-in activity, fraud alerts, admin routes, demo seed |
 | Concurrency tests | 200 transfers at once from one wallet never overdraw; 200 opposite transfers never deadlock; one key sent 20 times at once pays once |
 | Property test | Random deposits and transfers: the ledger always sums to what was deposited |
 

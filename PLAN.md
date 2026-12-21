@@ -148,11 +148,11 @@ Done when every push runs the pipeline green and a fresh clone runs with one com
 
 The web app becomes a demo bank, **Atlas Savings & Trust** (an invented name, marked as a demo; the project stays SecureWallet).
 
-- [ ] Several accounts per user (up to 5): checking or savings, each with a nickname; money moves between your own accounts with the same ledger and locks
-- [ ] Mobile check deposit: front and back photos and the amount; the money stays pending until an admin approves the check, and an approval credits it exactly once
-- [ ] Secure messages with the bank: a user writes to the bank, an admin answers
-- [ ] Built-in help (no AI): answers to common questions, and a hand-off to a message when it can't help
-- [ ] Web app: dashboard across all accounts, account pages, Transfer, Deposit a check, Help, Settings (replacing the Security tab, no 2FA card on the home); admin pages for check reviews and messages
+- [x] Several accounts per user (up to 5): checking or savings, each with a nickname; money moves between your own accounts with the same ledger and locks
+- [x] Mobile check deposit: front and back photos and the amount; the money stays pending until an admin approves the check, and an approval credits it exactly once
+- [x] Secure messages with the bank: a user writes to the bank, an admin answers
+- [x] Built-in help (no AI): answers to common questions, and a hand-off to a message when it can't help
+- [x] Web app: dashboard across all accounts, account pages, Transfer, Deposit a check, Help, Settings (replacing the Security tab, no 2FA card on the home); admin pages for check reviews and messages
 
 Done when tests show: a check is credited once even when two admins approve it at the same moment, nobody can see another user's check photos or messages, a file that isn't a JPEG or PNG is refused, and the ledger still sums to the total deposited.
 

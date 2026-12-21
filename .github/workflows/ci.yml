@@ -95,12 +95,90 @@ jobs:
       # Only the packages that end up in the browser; test tools never ship.
       - run: npm audit --omit=dev
 
+  # The whole story in a real browser (Playwright): log in, reload, send money, deposit a
+  # check, approve it as an admin with 2FA, and the customer's open page sees it within
+  # 2 seconds. Real API, PostgreSQL and Redis, here as GitHub service containers.
+  e2e:
+    name: End-to-end (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: securewallet
+          POSTGRES_PASSWORD: e2e-only-password
+          POSTGRES_DB: securewallet
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U securewallet" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
+    # A throwaway database on a runner that lives a few minutes: these values guard nothing.
+    env:
+      POSTGRES_USER: securewallet
+      POSTGRES_PASSWORD: e2e-only-password
+      POSTGRES_DB: securewallet
+      POSTGRES_HOST: localhost
+      REDIS_URL: redis://localhost:6379/0
+      APP_ENV: development  # the demo seed refuses to run in production
+      API_URL: http://localhost:8000
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          enable-cache: true
+      - run: uv sync --frozen
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: frontend
+      - run: npx playwright install --with-deps chromium
+        working-directory: frontend
+      # Fresh random keys for this run only; ::add-mask:: keeps them out of the log.
+      - name: Make this run's secrets
+        run: |
+          jwt=$(python3 -c "import secrets; print(secrets.token_hex(32))")
+          totp=$(uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+          echo "::add-mask::$jwt"
+          echo "::add-mask::$totp"
+          echo "JWT_SECRET=$jwt" >> "$GITHUB_ENV"
+          echo "TOTP_ENCRYPTION_KEY=$totp" >> "$GITHUB_ENV"
+      - run: uv run alembic upgrade head
+      - name: Start the API
+        run: |
+          nohup uv run uvicorn app.main:app --port 8000 > api.log 2>&1 &
+          for _ in $(seq 1 30); do curl -sf http://localhost:8000/health && exit 0; sleep 1; done
+          cat api.log; exit 1
+      - run: npx playwright test
+        working-directory: frontend
+      # On failure: the report with traces and screenshots, and the API's log.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-report
+          path: |
+            frontend/playwright-report/
+            frontend/test-results/
+            api.log
+          retention-days: 7
+
   # Ships the code to the Hugging Face Space, but only from main, only after both jobs
   # above passed, and only once the Space is set up (repository variable HF_SPACE and
   # secret HF_TOKEN, see docs/deploy.md). A red pipeline never reaches the live site.
   deploy:
     name: Deploy to Hugging Face Spaces
-    needs: [checks, tests]
+    needs: [checks, tests, e2e]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.HF_SPACE != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10

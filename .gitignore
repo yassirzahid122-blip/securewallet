@@ -19,3 +19,9 @@ htmlcov/
 .DS_Store
 Thumbs.db
 requirements.txt
+
+# Playwright end-to-end tests: results, report, and the test admin's 2FA secret
+frontend/test-results/
+frontend/playwright-report/
+frontend/e2e/.admin-totp-secret
+.playwright-mcp/

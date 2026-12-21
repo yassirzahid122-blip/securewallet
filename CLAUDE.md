@@ -35,5 +35,7 @@ Python 3.12+, uv, FastAPI, Pydantic, PostgreSQL, SQLAlchemy 2.0, Alembic, Redis,
 - Start only the database and Redis: `docker compose up -d db redis`
 - Run the tests: `uv run pytest`
 - Web app: `npm --prefix frontend run dev` (http://localhost:5173, API must be running); tests `npm --prefix frontend test`
+- End-to-end tests (Playwright): `npm --prefix frontend run e2e`, against an API on its own database (steps in `frontend/e2e/README.md`)
+- Monitoring: Grafana at http://localhost:3000 and Prometheus at http://localhost:9090 come up with `docker compose up`
 - Lint, format check and type-check: `uv run ruff check . && uv run ruff format --check . && uv run mypy app`
 - New migration: `uv run alembic revision --autogenerate -m "message"`, then `uv run alembic upgrade head`

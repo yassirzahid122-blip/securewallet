@@ -79,3 +79,18 @@ it("approves a check after showing both photos", async () => {
   expect(approveCheck).toHaveBeenCalledWith(3);
   expect(await screen.findByText("No checks waiting.")).toBeInTheDocument();
 });
+
+it("shows support staff only the customers' messages", async () => {
+  const alerts = vi.fn();
+  const api = { alerts, conversations: vi.fn().mockResolvedValue([]) } as unknown as Api;
+  render(
+    <UiProvider>
+      <AdminPage api={api} supportOnly />
+    </UiProvider>,
+  );
+
+  expect(screen.getByRole("heading", { name: "Bank support" })).toBeInTheDocument();
+  expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Messages"]);
+  expect(screen.getByRole("tab", { name: "Messages" })).toHaveAttribute("aria-selected", "true");
+  expect(alerts).not.toHaveBeenCalled();
+});

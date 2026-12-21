@@ -18,6 +18,7 @@ export type User = {
   full_name: string | null;
   two_factor_enabled: boolean;
   is_admin: boolean;
+  role: "user" | "support" | "admin";
 };
 export type AccountType = "checking" | "savings";
 export type Wallet = {

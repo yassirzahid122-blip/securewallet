@@ -40,7 +40,7 @@ def write(
 
 def answer(session: Session, admin_id: int, customer_id: int, body: str) -> Message:
     customer = session.get(User, customer_id)
-    if customer is None or customer.is_admin:
+    if customer is None or customer.is_staff:
         raise CustomerNotFoundError
     message = write(session, customer_id, admin_id, body, from_bank=True)
     events.notify(customer_id, "message_answered", message_id=message.id)

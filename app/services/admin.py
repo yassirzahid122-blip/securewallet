@@ -136,11 +136,20 @@ def read_audit_log(
 
 def make_admin(session: Session, email: str) -> User:
     """Give a user the admin role. Used by the command line only, never by the API."""
+    return _grant(session, email, "admin")
+
+
+def make_support(session: Session, email: str) -> User:
+    """Give a user the support role: they read and answer customers' messages, nothing else."""
+    return _grant(session, email, "support")
+
+
+def _grant(session: Session, email: str, role: str) -> User:
     user = users.get_by_email(session, email.lower())
     if user is None:
         raise UserNotFoundError
-    if not user.is_admin:
-        user.role = "admin"
-        audit.record(session, "admin.granted", user.id, {"by": "command line"})
+    if user.role != role:
+        user.role = role
+        audit.record(session, f"{role}.granted", user.id, {"by": "command line"})
     session.commit()
     return user

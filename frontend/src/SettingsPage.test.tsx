@@ -5,9 +5,9 @@ import { expect, it, vi } from "vitest";
 import { type Api, ApiError, type User } from "./api";
 import { SettingsPage } from "./SettingsPage";
 
-const off: User = { id: 1, full_name: null, email: "ali@example.com", two_factor_enabled: false, is_admin: false };
+const off: User = { id: 1, full_name: null, email: "ali@example.com", two_factor_enabled: false, is_admin: false, role: "user" };
 const on: User = { ...off, two_factor_enabled: true };
-const admin: User = { ...off, is_admin: true };
+const admin: User = { ...off, is_admin: true, role: "admin" };
 
 /** An Api with only the given methods, plus an empty activity list for the sign-ins section. */
 function fake(parts: object): Api {

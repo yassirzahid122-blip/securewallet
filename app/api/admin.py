@@ -1,4 +1,10 @@
-"""Admin routes. Every one of them goes through require_admin, set on the router."""
+"""The bank's routes, under /admin, on two routers with the role check set on each.
+
+`router` (checks, fraud alerts, freezing, limits, audit) is for admins only. `support_router`
+(customers' messages) is for support staff and admins. A support agent can read and
+answer customers but can't move money or freeze accounts: least privilege, so a stolen
+support login does far less harm than a stolen admin one.
+"""
 
 from typing import Annotated
 
@@ -19,7 +25,19 @@ from app.schemas.admin import (
 )
 from app.schemas.checks import AdminCheckOut, RejectCheckRequest
 from app.schemas.messages import ConversationOut, MessageIn, MessageOut
+from app.security.tokens import AccessClaims
 from app.services import admin, checks, messages, wallets
+
+
+def _two_factor(claims: AccessClaims) -> None:
+    # Staff can see customers' messages and admins can freeze anyone's money: a stolen
+    # password alone must not be enough.
+    if not claims.used_two_factor:
+        raise ApiError(
+            status.HTTP_403_FORBIDDEN,
+            "two_factor_login_required",
+            "Admin routes need a login with a 2FA code",
+        )
 
 
 def require_admin(user: CurrentUser, claims: Claims) -> User:
@@ -27,19 +45,23 @@ def require_admin(user: CurrentUser, claims: Claims) -> User:
     a new admin route can't be added without it."""
     if not user.is_admin:
         raise ApiError(status.HTTP_403_FORBIDDEN, "forbidden", "Admins only")
-    # An admin can freeze anyone's money: a stolen admin password must not be enough.
-    if not claims.used_two_factor:
-        raise ApiError(
-            status.HTTP_403_FORBIDDEN,
-            "two_factor_login_required",
-            "Admin routes need a login with a 2FA code",
-        )
+    _two_factor(claims)
+    return user
+
+
+def require_staff(user: CurrentUser, claims: Claims) -> User:
+    """Support staff or an admin, logged in with 2FA."""
+    if not user.is_staff:
+        raise ApiError(status.HTTP_403_FORBIDDEN, "forbidden", "Bank staff only")
+    _two_factor(claims)
     return user
 
 
 Admin = Annotated[User, Depends(require_admin)]
+Staff = Annotated[User, Depends(require_staff)]
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
+support_router = APIRouter(prefix="/admin", tags=["support"], dependencies=[Depends(require_staff)])
 
 
 def _alert_out(alert: FraudAlert, email: str) -> AlertOut:
@@ -215,10 +237,10 @@ def reject_check(
         raise _already_reviewed() from None
 
 
-# Secure messages
+# Secure messages: support staff and admins
 
 
-@router.get("/messages")
+@support_router.get("/messages")
 def list_conversations(
     session: SessionDep, limit: Annotated[int, Query(ge=1, le=100)] = 50
 ) -> list[ConversationOut]:
@@ -226,18 +248,18 @@ def list_conversations(
     return [ConversationOut.model_validate(c) for c in messages.conversations(session, limit)]
 
 
-@router.get("/messages/{customer_id}")
+@support_router.get("/messages/{customer_id}")
 def read_conversation(customer_id: int, session: SessionDep) -> list[MessageOut]:
     return [MessageOut.model_validate(m) for m in messages.conversation(session, customer_id)]
 
 
-@router.post("/messages/{customer_id}", status_code=status.HTTP_201_CREATED)
+@support_router.post("/messages/{customer_id}", status_code=status.HTTP_201_CREATED)
 def answer_customer(
-    customer_id: int, body: MessageIn, admin_user: Admin, session: SessionDep
+    customer_id: int, body: MessageIn, staff: Staff, session: SessionDep
 ) -> MessageOut:
     """Answer a customer, for the bank."""
     try:
-        message = messages.answer(session, admin_user.id, customer_id, body.body)
+        message = messages.answer(session, staff.id, customer_id, body.body)
     except messages.CustomerNotFoundError:
         raise ApiError(
             status.HTTP_404_NOT_FOUND, "customer_not_found", "Customer not found"

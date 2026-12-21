@@ -176,7 +176,7 @@ Done when tests show: two runs of the same scheduled transfer at the same moment
 
 - [x] Refresh token in an HttpOnly, Secure, SameSite cookie, so a reload keeps you logged in and scripts still can't read the token
 - [x] Live updates with Server-Sent Events and Redis pub/sub, and a notification bell (check reviewed, message answered, money received, request paid)
-- [ ] A support role: reads and answers messages, can't approve checks or freeze accounts
+- [x] A support role: reads and answers messages, can't approve checks or freeze accounts
 - [ ] Prometheus metrics and a Grafana dashboard in Docker Compose
 - [ ] End-to-end tests with Playwright in CI: log in, move money, deposit a check, approve it as admin
 

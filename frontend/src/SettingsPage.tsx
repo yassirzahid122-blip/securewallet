@@ -108,7 +108,7 @@ export function SettingsPage({ api, user, onChanged, onPasswordChanged }: Props)
       <section className="settings" aria-labelledby="login-heading">
         {/* Customers don't see two-factor login. Admins still need it, since the Bank admin pages
             open only after a login with a code, and anyone who already has it on can turn it off. */}
-        {(user.is_admin || on) && (
+        {(user.role !== "user" || on) && (
           <SettingRow
             icon="shield"
             title="Two-factor login"

@@ -25,6 +25,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     make_admin = commands.add_parser("make-admin", help="give a registered user the admin role")
     make_admin.add_argument("email")
+    make_support = commands.add_parser(
+        "make-support", help="give a registered user the support role (messages only)"
+    )
+    make_support.add_argument("email")
     commands.add_parser(
         "seed-demo", help="create five demo users with three months of history (not in production)"
     )
@@ -39,13 +43,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "run-scheduled":
         return _run_scheduled(args.every)
 
+    grant = admin.make_support if args.command == "make-support" else admin.make_admin
     with get_sessionmaker()() as session:
         try:
-            user = admin.make_admin(session, args.email)
+            user = grant(session, args.email)
         except admin.UserNotFoundError:
             print(f"No user with email {args.email}", file=sys.stderr)
             return 1
-    print(f"{user.email} is now an admin. They must log in with 2FA to use /admin routes.")
+    print(f"{user.email} is now {user.role}. They must log in with 2FA to use /admin routes.")
     return 0
 
 

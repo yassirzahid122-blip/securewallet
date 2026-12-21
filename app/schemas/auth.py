@@ -31,6 +31,9 @@ class UserOut(BaseModel):
     # Lets a frontend show the admin page. It reveals nothing new: the user can already
     # call /admin routes and see the 403. The routes themselves still check the role.
     is_admin: bool
+    # "user", "support" or "admin": support staff see only the messages part of the bank's
+    # pages. Like is_admin, it decides what the web app shows; the routes check it again.
+    role: str
 
 
 class ActivityOut(BaseModel):

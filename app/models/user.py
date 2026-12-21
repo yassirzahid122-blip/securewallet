@@ -18,7 +18,7 @@ from app.db import Base
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("role IN ('user', 'admin')", name="role"),)
+    __table_args__ = (CheckConstraint("role IN ('user', 'support', 'admin')", name="role"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # Stored lower-case, so "Ali@Mail.com" and "ali@mail.com" are the same account.
@@ -51,6 +51,11 @@ class User(Base):
     @property
     def is_admin(self) -> bool:
         return self.role == "admin"
+
+    @property
+    def is_staff(self) -> bool:
+        """Works for the bank: support answers messages, admins do everything."""
+        return self.role in ("support", "admin")
 
 
 class RefreshToken(Base):

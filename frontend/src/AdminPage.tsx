@@ -8,24 +8,32 @@ import { formatMad } from "./money";
 
 type Section = "alerts" | "checks" | "messages" | "limits";
 
-const SECTIONS: { id: Section; label: string }[] = [
-  { id: "alerts", label: "Fraud alerts" },
-  { id: "checks", label: "Check deposits" },
-  { id: "messages", label: "Messages" },
-  { id: "limits", label: "Limits" },
+const SECTIONS: { id: Section; label: string; support: boolean }[] = [
+  { id: "alerts", label: "Fraud alerts", support: false },
+  { id: "checks", label: "Check deposits", support: false },
+  { id: "messages", label: "Messages", support: true },
+  { id: "limits", label: "Limits", support: false },
 ];
 
-/** The bank's side: every route behind it needs an admin who logged in with a 2FA code. */
-export function AdminPage({ api }: { api: Api }) {
-  const [section, setSection] = useState<Section>("alerts");
+/**
+ * The bank's side: every route behind it needs staff who logged in with a 2FA code.
+ * Support staff only answer customers; the API refuses them the rest anyway.
+ */
+export function AdminPage({ api, supportOnly = false }: { api: Api; supportOnly?: boolean }) {
+  const sections = SECTIONS.filter((item) => item.support || !supportOnly);
+  const [section, setSection] = useState<Section>(supportOnly ? "messages" : "alerts");
   return (
     <div className="page admin-page">
       <header className="greeting">
-        <h1>Bank admin</h1>
-        <p>Review flagged payments and checks, answer customers, and set account limits.</p>
+        <h1>{supportOnly ? "Bank support" : "Bank admin"}</h1>
+        <p>
+          {supportOnly
+            ? "Read and answer customers' messages."
+            : "Review flagged payments and checks, answer customers, and set account limits."}
+        </p>
       </header>
       <div className="segmented tabs" role="tablist" aria-label="Admin sections">
-        {SECTIONS.map((item) => (
+        {sections.map((item) => (
           <button
             key={item.id}
             type="button"

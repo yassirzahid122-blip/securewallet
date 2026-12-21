@@ -6,7 +6,7 @@ import type { Api, Check, HistoryItem, User, Wallet } from "./api";
 import { DashboardPage } from "./DashboardPage";
 import { UiProvider } from "./ui";
 
-const user: User = { id: 1, full_name: "Ali Alaoui", email: "ali@example.com", two_factor_enabled: false, is_admin: false };
+const user: User = { id: 1, full_name: "Ali Alaoui", email: "ali@example.com", two_factor_enabled: false, is_admin: false, role: "user" };
 const base = {
   currency: "MAD",
   status: "active",

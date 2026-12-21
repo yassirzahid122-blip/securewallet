@@ -45,6 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(insights.router)
     app.include_router(events.router)
     app.include_router(admin.router)
+    app.include_router(admin.support_router)
     return app
 
 

@@ -120,7 +120,9 @@ function Screens({ api: given }: { api?: Api }) {
     { page: "deposit", label: "Deposit", icon: "checkDeposit" },
     { page: "help", label: "Help", icon: "help" },
     { page: "settings", label: "Settings", icon: "settings" },
-    ...(user.is_admin ? [{ page: "admin" as const, label: "Bank admin", icon: "flag" as const }] : []),
+    ...(user.role !== "user"
+      ? [{ page: "admin" as const, label: user.is_admin ? "Bank admin" : "Bank support", icon: "flag" as const }]
+      : []),
   ];
   // An account's page belongs to the dashboard in the menu.
   const current: Page = view.page === "account" ? "dashboard" : view.page;
@@ -205,7 +207,7 @@ function Screens({ api: given }: { api?: Api }) {
             }}
           />
         )}
-        {view.page === "admin" && <AdminPage api={api} />}
+        {view.page === "admin" && <AdminPage api={api} supportOnly={!user.is_admin} />}
       </main>
       </LiveProvider>
     </div>

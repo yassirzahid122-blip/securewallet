@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { type Api, ApiError } from "./api";
 import { LoginPage } from "./LoginPage";
 
-const ali = { id: 1, email: "ali@example.com", two_factor_enabled: true, is_admin: false };
+const ali = { id: 1, email: "ali@example.com", two_factor_enabled: true, is_admin: false, role: "user" };
 
 function fakeApi(overrides: Partial<Api>): Api {
   return { me: vi.fn().mockResolvedValue(ali), ...overrides } as unknown as Api;

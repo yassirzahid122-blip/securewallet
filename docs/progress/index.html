@@ -106,7 +106,7 @@ footer{color:var(--soft);font-size:14px}
  <div class="wrap top">
   <div>
    <h1>SecureWallet progress</h1>
-   <p class="meta">Python wallet and payments API · updated Dec 21, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">private repo on GitHub</a></p>
+   <p class="meta">Python wallet and payments API · updated Dec 21, 2026 · <a href="https://github.com/yassirzahid122-blip/securewallet">public repo on GitHub</a></p>
    <p class="verdict">Phase 10 finished it: the web app now speaks English, French and Arabic, right to left in Arabic with amounts written the local way, and the README shows every screen and a GIF of the whole story, made by a script so they can be redone. All 11 phases are done; the live demo was skipped by choice.</p>
    <div class="figs">
     <div><b>11 of 11</b><span>phases done</span></div>
@@ -138,7 +138,7 @@ footer{color:var(--soft);font-size:14px}
    <h2>Phase 10 · Polish and delivery</h2>
    <span class="tag">Done Dec 21, 2026</span>
   </div>
-  <p><b>Done when</b> the app works in Arabic (right to left) and French with English as the default, the README shows every screen and a demo GIF, and the release steps are listed. <b>Result:</b> all 674 texts are translated in both languages, and a test fails if one is missing. 22 screenshots and a 9-frame GIF are in the README, made by <code>npm run screenshots</code> in 1 minute. The live demo was skipped by choice; making the repo public and revoking the old tokens are yours to do. 336 API tests and 153 web tests pass.</p>
+  <p><b>Done when</b> the app works in Arabic (right to left) and French with English as the default, the README shows every screen and a demo GIF, and the release steps are listed. <b>Result:</b> all 674 texts are translated in both languages, and a test fails if one is missing. 22 screenshots and a 9-frame GIF are in the README, made by <code>npm run screenshots</code> in 1 minute. The live demo was skipped by choice. The repo is now public. 336 API tests and 153 web tests pass.</p>
 
   <img src="demo.gif" alt="The demo GIF from the README: Ali sends 250 MAD to Sara, deposits a check, the bank approves it, and his open page shows the news" style="width:100%;border:1px solid var(--hair);margin:8px 0 4px" onerror="this.remove()">
 
@@ -618,7 +618,7 @@ const data={
    "Run <code>npm --prefix frontend install</code> once: Arabic uses a new font, IBM Plex Sans Arabic.",
    "The language is stored in this browser only (localStorage). English is the default.",
    "To redo the pictures after changing a screen, follow \"The README's screenshots\" in <code>frontend/e2e/README.md</code>.",
-   "Still yours to do: revoke the Hugging Face token and change the Neon password that were pasted in chat, then make the repo public.",
+   "The repo is public. The Hugging Face token and Neon password pasted in chat were never committed, but they stay valid until revoked: change the Neon password before using that database.",
    "That was the last phase. The plan in PLAN.md is complete apart from the live demo you skipped."],
   explain:[
    ["Why is the English sentence the key?","A key like dashboard.title tells you nothing when you read the code; the sentence does. And when a translation is missing, the user still sees English instead of a raw key."],

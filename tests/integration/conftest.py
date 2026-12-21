@@ -11,6 +11,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pyotp
@@ -27,7 +28,7 @@ from app import db
 from app.cli import main as cli
 from app.config import get_settings
 from app.main import app
-from app.security import totp
+from app.security import rate_limit, totp
 from app.security.rate_limit import get_redis
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -167,6 +168,16 @@ ADMIN = "admin@example.com"
 
 class Clock:
     now = 1_800_000_000.0
+
+
+@pytest.fixture
+def frozen_minute(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Hold the rate limiter's clock in the middle of one minute.
+
+    Rate limits count per clock minute. A test that sends its requests across a minute
+    boundary would see the count start again and fail now and then (it did once in CI).
+    """
+    monkeypatch.setattr(rate_limit, "time", SimpleNamespace(time=lambda: 1_800_000_030.0))
 
 
 @pytest.fixture

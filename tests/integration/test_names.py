@@ -70,7 +70,7 @@ def test_unknown_and_system_wallets_are_not_recipients(client: TestClient) -> No
         assert response.json()["error"]["code"] == "recipient_not_found"
 
 
-def test_recipient_lookups_are_rate_limited(client: TestClient) -> None:
+def test_recipient_lookups_are_rate_limited(client: TestClient, frozen_minute: None) -> None:
     ali = _user(client, "ali@example.com")
     sara_wallet = _wallet(client, _user(client, "sara@example.com", "Sara Bennani"))
 

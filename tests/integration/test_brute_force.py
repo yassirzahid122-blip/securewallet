@@ -107,7 +107,7 @@ def test_wrong_2fa_codes_lock_the_account_too(
 
 
 def test_login_attempts_are_rate_limited_per_ip(
-    client: TestClient, make_user: Callable[[str], Headers]
+    client: TestClient, make_user: Callable[[str], Headers], frozen_minute: None
 ) -> None:
     make_user(EMAIL)  # 1 login
     limit = get_settings().login_attempts_per_minute
@@ -127,7 +127,7 @@ def test_login_attempts_are_rate_limited_per_ip(
     assert 0 < int(blocked.headers["Retry-After"]) <= 60
 
 
-def test_registrations_are_rate_limited_per_ip(client: TestClient) -> None:
+def test_registrations_are_rate_limited_per_ip(client: TestClient, frozen_minute: None) -> None:
     limit = get_settings().registrations_per_minute
 
     statuses = [
@@ -141,7 +141,10 @@ def test_registrations_are_rate_limited_per_ip(client: TestClient) -> None:
 
 
 def test_transfers_are_rate_limited_per_user(
-    client: TestClient, make_user: Callable[[str], Headers], monkeypatch: pytest.MonkeyPatch
+    client: TestClient,
+    make_user: Callable[[str], Headers],
+    monkeypatch: pytest.MonkeyPatch,
+    frozen_minute: None,
 ) -> None:
     monkeypatch.setattr(get_settings(), "transfers_per_minute", 3)
     ali, sara = make_user(EMAIL), make_user("sara@example.com")

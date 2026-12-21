@@ -6,6 +6,7 @@ from datetime import datetime
 
 from sqlalchemy.orm import Session
 
+from app import metrics
 from app.models import Transfer
 from app.repositories import wallets as wallet_repo
 from app.security import audit
@@ -118,6 +119,8 @@ def transfer(
         raise
 
     session.commit()  # saves everything and releases the locks
+    if at is None:  # not the demo seed's backdated history
+        metrics.money_moved("transfer", amount)
 
     # Only now that the money has really moved: tell the other person's open pages. Not
     # for your own accounts, and not for the demo seed's backdated history.

@@ -20,6 +20,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, undefer
 
+from app import metrics
 from app.models import Check
 from app.repositories import wallets as wallet_repo
 from app.security import audit
@@ -186,6 +187,8 @@ def approve(session: Session, admin_id: int, check_id: int) -> Check:
         {"check_id": check.id, "transfer_id": movement.id, "amount": check.amount},
     )
     session.commit()  # the deposit, its two ledger entries and the new status, together
+    metrics.CHECKS_REVIEWED.labels("approved").inc()
+    metrics.money_moved("deposit", check.amount)
     events.notify(
         check.user_id, "check_approved", amount=check.amount, check_id=check.id, wallet_id=wallet.id
     )
@@ -206,5 +209,6 @@ def reject(session: Session, admin_id: int, check_id: int, reason: str) -> Check
     check.reviewed_by = admin_id
     audit.record(session, "check.rejected", admin_id, {"check_id": check.id, "reason": reason})
     session.commit()
+    metrics.CHECKS_REVIEWED.labels("rejected").inc()
     events.notify(check.user_id, "check_rejected", amount=check.amount, check_id=check.id)
     return check

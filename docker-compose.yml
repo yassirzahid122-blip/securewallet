@@ -10,6 +10,7 @@ services:
       POSTGRES_HOST: db
       POSTGRES_PORT: 5432
       REDIS_URL: redis://redis:6379/0
+      METRICS_ENABLED: "true"  # GET /metrics, for Prometheus below
     # Bring the database schema up to date, then start the API.
     command: ["sh", "-c", "alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --no-access-log"]
     ports:
@@ -69,6 +70,35 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # Monitoring: Prometheus collects the API's /metrics, Grafana graphs them.
+  # Grafana: http://localhost:3000, the "SecureWallet" dashboard, no login to view it.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+    depends_on:
+      - api
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    environment:
+      # Anyone on this machine may look; changing dashboards needs the admin password.
+      # Without GRAFANA_ADMIN_PASSWORD in .env it is Grafana's "admin", which it asks you
+      # to change at the first login (the port is reachable from this machine only).
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/securewallet.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - prometheus
 
 volumes:
   pgdata:

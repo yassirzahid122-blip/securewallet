@@ -9,6 +9,7 @@ import redis.asyncio as aioredis
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
+from app import metrics
 from app.api.deps import Claims, CurrentUser
 from app.config import get_settings
 from app.services import events
@@ -53,6 +54,7 @@ async def _events(request: Request, user_id: int, until: float) -> AsyncIterator
     # user can only ever receive their own events.
     client = aioredis.from_url(get_settings().redis_url, decode_responses=True)
     pubsub = client.pubsub()
+    metrics.LIVE_STREAMS.inc()
     try:
         await pubsub.subscribe(events.channel(user_id))
         yield "retry: 3000\n\n"  # if the line drops, the browser tries again in 3 seconds
@@ -67,5 +69,6 @@ async def _events(request: Request, user_id: int, until: float) -> AsyncIterator
     except aioredis.RedisError:
         pass  # Redis went away: end the stream, and the client reconnects
     finally:
+        metrics.LIVE_STREAMS.dec()
         await pubsub.aclose()
         await client.aclose()

@@ -18,6 +18,7 @@ from app.api import (
     two_factor,
     wallets,
 )
+from app.config import get_settings
 from app.logs import setup_logging
 
 
@@ -32,6 +33,8 @@ def create_app() -> FastAPI:
     # Added last, so it wraps everything, crashes turned into 500s included.
     security_headers.install(app)
     app.include_router(health.router)
+    if get_settings().metrics_enabled:
+        app.include_router(health.metrics_router)
     app.include_router(auth.router)
     app.include_router(two_factor.router)
     app.include_router(wallets.router)

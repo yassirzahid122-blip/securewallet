@@ -77,6 +77,20 @@ The API is at http://localhost:8000, and the interactive Swagger page at
 http://localhost:8000/docs. A `worker` container runs next to it and pays scheduled
 transfers when they're due (it checks every minute).
 
+Monitoring comes up too. Grafana is at http://localhost:3000 and opens on the
+**SecureWallet** dashboard: requests and response times by route, errors by status, money
+moved, fraud alerts, checks reviewed, failed logins and open live streams. Prometheus
+(http://localhost:9090) collects the numbers from the API's `/metrics` every 5 seconds.
+`/metrics` exists only with `METRICS_ENABLED=true`, which Compose sets and production
+doesn't.
+
+Support staff answer customers' messages and can't touch checks, fraud alerts or
+accounts. To make a registered user support staff (they log in with 2FA, like admins):
+
+```powershell
+docker compose exec api python -m app.cli make-support someone@example.com
+```
+
 ## Try it in two minutes
 
 In a second terminal, create five demo users with names and three months of history

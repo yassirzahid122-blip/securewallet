@@ -13,6 +13,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app import metrics
 from app.models import Card, Transfer, Wallet
 from app.repositories import wallets as wallet_repo
 from app.security import audit
@@ -141,4 +142,5 @@ def pay(
         session.rollback()
         raise
     session.commit()
+    metrics.money_moved("card", amount)
     return movement

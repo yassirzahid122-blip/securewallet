@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import exists, func, select
 from sqlalchemy.orm import Session
 
+from app import metrics
 from app.config import get_settings
 from app.models import FraudAlert, Transfer, Wallet
 from app.services import devices
@@ -113,6 +114,8 @@ def check_transfer(session: Session, user_id: int, transfer: Transfer) -> list[F
     ]
     session.add_all(alerts)
     session.commit()
+    for alert in alerts:
+        metrics.FRAUD_ALERTS.labels(alert.rule).inc()
     for alert in alerts:
         log.warning(
             "fraud alert",

@@ -1,0 +1,9 @@
+# Prometheus asks the API for its numbers every 5 seconds (a "scrape").
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: securewallet-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000"]

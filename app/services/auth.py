@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import metrics
 from app.config import get_settings
 from app.models import RefreshToken, User
 from app.repositories import users
@@ -100,6 +101,7 @@ def login(session: Session, email: str, password: str) -> Tokens | TwoFactorChal
         verify_against_dummy(password)
         audit.record(session, "login.failed", None, {"email": email, "reason": "unknown_email"})
         session.commit()
+        metrics.SECURITY_EVENTS.labels("login_failed").inc()
         raise InvalidCredentialsError
     password_ok = verify_password(password, user.password_hash)
     # The lock is checked after hashing, so a locked account answers just as slowly.
@@ -134,6 +136,9 @@ def _count_failure(session: Session, user_id: int, now: datetime, action: str, r
     if locked_now:
         audit.record(session, "account.locked", user_id)
     session.commit()
+    metrics.SECURITY_EVENTS.labels(action.replace(".", "_")).inc()
+    if locked_now:
+        metrics.SECURITY_EVENTS.labels("account_locked").inc()
 
 
 def login_with_code(session: Session, mfa_token: str, code: str) -> Tokens:
@@ -198,6 +203,7 @@ def refresh(session: Session, refresh_token: str) -> Tokens:
             users.end_all_sessions(session, old.user_id, now, "reuse_detected")
             audit.record(session, "token.reuse_detected", old.user_id)
             session.commit()
+            metrics.SECURITY_EVENTS.labels("refresh_token_reused").inc()
             log.warning("refresh token reuse detected", extra={"user_id": old.user_id})
             raise RefreshTokenReuseError
         session.rollback()

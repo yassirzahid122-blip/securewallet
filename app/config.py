@@ -52,6 +52,9 @@ class Settings(BaseSettings):
     # development still works; turn it off only for a plain-HTTP test host.
     refresh_cookie_name: str = "sw_refresh"
     refresh_cookie_secure: bool = True
+    # GET /metrics for Prometheus. Off by default: request counts and error rates are for
+    # the bank's own monitoring, not the public. Docker Compose turns it on.
+    metrics_enabled: bool = False
     # Lifetime of the token that sits between the password step and the 2FA code step.
     mfa_token_minutes: int = 5
 

@@ -17,6 +17,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app import metrics
 from app.logs import new_request_id, request_id_var
 from app.security.audit import Client, client_var
 from app.security.client_ip import client_ip
@@ -128,6 +129,12 @@ async def _request_context(
                 status.HTTP_500_INTERNAL_SERVER_ERROR, "internal_error", "Internal server error"
             )
         response.headers["X-Request-ID"] = request_id
+        elapsed = time.perf_counter() - started
+        # The router saved the matched route in the scope: label by its template.
+        route = request.scope.get("route")
+        template = getattr(route, "path", "unmatched")
+        metrics.REQUESTS.labels(request.method, template, response.status_code).inc()
+        metrics.LATENCY.labels(request.method, template).observe(elapsed)
         access_log.info(
             "%s %s %s",
             request.method,
@@ -138,7 +145,7 @@ async def _request_context(
                 # Path only: query strings can carry tokens, so they are never logged.
                 "path": request.url.path,
                 "status": response.status_code,
-                "duration_ms": round((time.perf_counter() - started) * 1000, 1),
+                "duration_ms": round(elapsed * 1000, 1),
             },
         )
         return response

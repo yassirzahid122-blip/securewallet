@@ -1,7 +1,7 @@
 // Built-in help: ready answers to the questions customers ask most, found by keywords.
 //
 // No AI and no server call: the answers are written here, so they're always right about
-// this bank's own rules (limits, check holds, 2FA) and cost nothing to run. When nothing
+// this bank's own rules (limits, check holds) and cost nothing to run. When nothing
 // matches, the help page offers to send the question to the bank as a secure message.
 
 export type HelpTarget = "transfer" | "deposit" | "settings" | "messages" | "dashboard";
@@ -79,24 +79,6 @@ export const TOPICS: HelpTopic[] = [
     action: { label: "Make a transfer", target: "transfer" },
   },
   {
-    id: "two-factor",
-    question: "What is two-factor login?",
-    answer:
-      "A second step after your password: a 6-digit code from an authenticator app on your phone, which changes every " +
-      "30 seconds. Someone who learns your password still can't get in without your phone. Turn it on in Settings.",
-    keywords: ["two-factor", "2fa", "code", "authenticator", "otp", "verification", "qr"],
-    action: { label: "Open Settings", target: "settings" },
-  },
-  {
-    id: "lost-phone",
-    question: "I lost the phone with my authenticator app",
-    answer:
-      "If you're still logged in, turn two-factor login off in Settings and set it up again on your new phone. " +
-      "If you can't log in, send us a message from this page on another device and we'll help you get back in.",
-    keywords: ["lost", "phone", "stolen phone", "new phone", "changed phone"],
-    action: { label: "Message the bank", target: "messages" },
-  },
-  {
     id: "password",
     question: "How do I change my password?",
     answer:
@@ -159,7 +141,7 @@ export const TOPICS: HelpTopic[] = [
 ];
 
 /** The questions shown as buttons before the customer types anything. */
-export const SUGGESTED = ["transfer-own", "deposit-how", "deposit-wait", "two-factor", "contact"];
+export const SUGGESTED = ["transfer-own", "deposit-how", "deposit-wait", "password", "contact"];
 
 function normalise(text: string): string {
   return ` ${text
@@ -171,7 +153,7 @@ function normalise(text: string): string {
 
 /**
  * The topic that best matches a question, or null. Each keyword found counts; longer
- * keywords count more, so "two-factor" beats a passing "code".
+ * keywords count more, so a specific phrase beats a short word that happens to match.
  */
 export function findTopic(question: string, topics: HelpTopic[] = TOPICS): HelpTopic | null {
   const text = normalise(question);

@@ -7,6 +7,7 @@ import { SettingsPage } from "./SettingsPage";
 
 const off: User = { id: 1, full_name: null, email: "ali@example.com", two_factor_enabled: false, is_admin: false };
 const on: User = { ...off, two_factor_enabled: true };
+const admin: User = { ...off, is_admin: true };
 
 /** An Api with only the given methods, plus an empty activity list for the sign-ins section. */
 function fake(parts: object): Api {
@@ -27,7 +28,7 @@ it("shows the QR code and key, then turns 2FA on with a first code", async () =>
     me: vi.fn().mockResolvedValue(on),
   });
   const onChanged = vi.fn();
-  render(<SettingsPage api={api} user={off} onChanged={onChanged} onPasswordChanged={vi.fn()} />);
+  render(<SettingsPage api={api} user={admin} onChanged={onChanged} onPasswordChanged={vi.fn()} />);
 
   await userEvent.click(screen.getByRole("button", { name: "Set up two-factor login" }));
 
@@ -50,7 +51,7 @@ it("keeps 2FA off and explains when the first code is wrong", async () => {
     enableTwoFactor: vi.fn().mockRejectedValue(new ApiError(401, "invalid_two_factor_code", "Invalid code")),
   });
   const onChanged = vi.fn();
-  render(<SettingsPage api={api} user={off} onChanged={onChanged} onPasswordChanged={vi.fn()} />);
+  render(<SettingsPage api={api} user={admin} onChanged={onChanged} onPasswordChanged={vi.fn()} />);
 
   await userEvent.click(screen.getByRole("button", { name: "Set up two-factor login" }));
   await userEvent.type(screen.getByLabelText("Code"), "000000");
@@ -152,10 +153,17 @@ it("lists recent sign-ins and flags failed ones", async () => {
   expect(screen.getByText("Signed in").closest("li")).toHaveTextContent("Chrome on Windows");
 });
 
-it("shows the email and puts profile and login settings under their own headings", () => {
+it("shows customers their email, name and password, without two-factor login", () => {
   render(<SettingsPage api={fake({})} user={off} onChanged={vi.fn()} onPasswordChanged={vi.fn()} />);
 
   expect(screen.getByRole("heading", { level: 1, name: "Settings" })).toBeInTheDocument();
   expect(screen.getByRole("region", { name: "Profile" })).toHaveTextContent("ali@example.com");
+  expect(screen.getByRole("region", { name: "Logging in" })).toHaveTextContent("Password");
+  expect(screen.queryByText("Two-factor login")).not.toBeInTheDocument();
+});
+
+it("still offers two-factor login to admins, who need it for the Bank admin pages", () => {
+  render(<SettingsPage api={fake({})} user={admin} onChanged={vi.fn()} onPasswordChanged={vi.fn()} />);
+
   expect(screen.getByRole("region", { name: "Logging in" })).toHaveTextContent("Two-factor login");
 });

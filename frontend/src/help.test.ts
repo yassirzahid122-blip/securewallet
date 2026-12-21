@@ -9,7 +9,6 @@ describe("findTopic", () => {
     ["How long until my check is available?", "deposit-wait"],
     ["when will my check clear?", "deposit-wait"],
     ["Why was my check REJECTED", "deposit-rejected"],
-    ["what's 2FA", "two-factor"],
     ["I want to talk to a human", "contact"],
     ["there's a payment I don't recognise", "fraud"],
     ["Are there fees?", "fees"],

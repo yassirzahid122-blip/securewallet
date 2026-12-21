@@ -106,36 +106,40 @@ export function SettingsPage({ api, user, onChanged, onPasswordChanged }: Props)
         Logging in
       </h2>
       <section className="settings" aria-labelledby="login-heading">
-        <SettingRow
-          icon="shield"
-          title="Two-factor login"
-          detail={on ? "A code from your phone each time you log in" : "Add a code from your phone when you log in"}
-          state={on ? "On" : "Off"}
-          tone={on ? "good" : "warn"}
-          action={open === "two-factor" ? "Close" : on ? "Manage" : starting ? "Preparing…" : "Set up"}
-          onAction={() => void toggleTwoFactor()}
-          expanded={open === "two-factor"}
-        >
-          {on ? (
-            <TurnOff api={api} onChanged={onChanged} />
-          ) : startError ? (
-            <p className="error" role="alert">
-              {startError}
-            </p>
-          ) : setup ? (
-            <TurnOn
-              api={api}
-              setup={setup}
-              onChanged={(next) => {
-                // The secret was only needed to show it once: don't keep it in memory.
-                setSetup(null);
-                onChanged(next);
-              }}
-            />
-          ) : (
-            <p className="muted">Preparing your QR code…</p>
-          )}
-        </SettingRow>
+        {/* Customers don't see two-factor login. Admins still need it, since the Bank admin pages
+            open only after a login with a code, and anyone who already has it on can turn it off. */}
+        {(user.is_admin || on) && (
+          <SettingRow
+            icon="shield"
+            title="Two-factor login"
+            detail={on ? "A code from your phone each time you log in" : "Add a code from your phone when you log in"}
+            state={on ? "On" : "Off"}
+            tone={on ? "good" : "warn"}
+            action={open === "two-factor" ? "Close" : on ? "Manage" : starting ? "Preparing…" : "Set up"}
+            onAction={() => void toggleTwoFactor()}
+            expanded={open === "two-factor"}
+          >
+            {on ? (
+              <TurnOff api={api} onChanged={onChanged} />
+            ) : startError ? (
+              <p className="error" role="alert">
+                {startError}
+              </p>
+            ) : setup ? (
+              <TurnOn
+                api={api}
+                setup={setup}
+                onChanged={(next) => {
+                  // The secret was only needed to show it once: don't keep it in memory.
+                  setSetup(null);
+                  onChanged(next);
+                }}
+              />
+            ) : (
+              <p className="muted">Preparing your QR code…</p>
+            )}
+          </SettingRow>
+        )}
 
         <SettingRow
           icon="lock"

@@ -3312,3 +3312,11 @@ button.switch[aria-checked="true"] span {
 .inline-form label {
   min-width: 0;
 }
+
+.resuming {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  margin: 0;
+  color: var(--ink-soft);
+}

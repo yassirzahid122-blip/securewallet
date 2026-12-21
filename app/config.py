@@ -47,6 +47,11 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr
     access_token_minutes: int = 15
     refresh_token_days: int = 7
+    # The web app keeps its refresh token in this cookie (see app/api/session_cookie.py).
+    # Secure: sent over HTTPS only. Browsers count http://localhost as secure, so local
+    # development still works; turn it off only for a plain-HTTP test host.
+    refresh_cookie_name: str = "sw_refresh"
+    refresh_cookie_secure: bool = True
     # Lifetime of the token that sits between the password step and the 2FA code step.
     mfa_token_minutes: int = 5
 

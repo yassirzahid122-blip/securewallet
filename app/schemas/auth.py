@@ -50,13 +50,16 @@ class ProfileUpdate(BaseModel):
 
 class TokenResponse(BaseModel):
     access_token: str
-    refresh_token: str
+    refresh_token: str | None = Field(
+        description="None when it was set in an HttpOnly cookie instead (X-Session-Cookie)"
+    )
     token_type: str = "bearer"  # noqa: S105  # the OAuth2 token kind, not a secret
     expires_in: int
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str = Field(min_length=1, max_length=200)
+    # Left out in cookie mode, where the token comes from the cookie.
+    refresh_token: str | None = Field(default=None, min_length=1, max_length=200)
 
 
 class LogoutRequest(BaseModel):

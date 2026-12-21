@@ -1,11 +1,17 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Query, Request, Response, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from app.api.deps import CurrentUser, SessionDep
 from app.api.errors import ApiError
 from app.api.rate_limits import limit_login, limit_registration, limit_two_factor_login
+from app.api.session_cookie import (
+    SessionCookieMode,
+    clear_refresh_cookie,
+    refresh_cookie,
+    set_refresh_cookie,
+)
 from app.schemas.auth import (
     ActivityOut,
     ChangePasswordRequest,
@@ -40,7 +46,10 @@ def register(body: RegisterRequest, session: SessionDep) -> UserOut:
 
 @router.post("/login", dependencies=[Depends(limit_login)])
 def login(
-    form: Annotated[OAuth2PasswordRequestForm, Depends()], session: SessionDep
+    form: Annotated[OAuth2PasswordRequestForm, Depends()],
+    session: SessionDep,
+    response: Response,
+    cookie_mode: SessionCookieMode = False,
 ) -> TokenResponse | TwoFactorChallengeResponse:
     """Log in with the email in the `username` field (OAuth2 form, used by Swagger).
 
@@ -58,11 +67,16 @@ def login(
         ) from None
     if isinstance(result, auth.TwoFactorChallenge):
         return TwoFactorChallengeResponse(mfa_token=result.mfa_token, expires_in=result.expires_in)
-    return _token_response(result)
+    return _token_response(result, response, cookie_mode)
 
 
 @router.post("/login/2fa", dependencies=[Depends(limit_two_factor_login)])
-def login_two_factor(body: TwoFactorLoginRequest, session: SessionDep) -> TokenResponse:
+def login_two_factor(
+    body: TwoFactorLoginRequest,
+    session: SessionDep,
+    response: Response,
+    cookie_mode: SessionCookieMode = False,
+) -> TokenResponse:
     """Second login step for users with 2FA on."""
     try:
         tokens = auth.login_with_code(session, body.mfa_token, body.code)
@@ -72,37 +86,62 @@ def login_two_factor(body: TwoFactorLoginRequest, session: SessionDep) -> TokenR
             "invalid_two_factor_code",
             "Invalid or expired code",
         ) from None
-    return _token_response(tokens)
+    return _token_response(tokens, response, cookie_mode)
 
 
-def _token_response(tokens: auth.Tokens) -> TokenResponse:
+def _token_response(tokens: auth.Tokens, response: Response, cookie_mode: bool) -> TokenResponse:
+    if cookie_mode:
+        set_refresh_cookie(response, tokens.refresh_token)
     return TokenResponse(
         access_token=tokens.access_token,
-        refresh_token=tokens.refresh_token,
+        refresh_token=None if cookie_mode else tokens.refresh_token,
         expires_in=tokens.expires_in,
     )
 
 
 @router.post("/refresh")
-def refresh(body: RefreshRequest, session: SessionDep) -> TokenResponse:
+def refresh(
+    request: Request,
+    session: SessionDep,
+    response: Response,
+    body: RefreshRequest | None = None,
+    cookie_mode: SessionCookieMode = False,
+) -> TokenResponse:
     """Swap a refresh token for a new access token **and a new refresh token**.
 
     The refresh token sent is used up. Sending it again ends all your sessions, because
-    it means a copy of it is somewhere it shouldn't be.
+    it means a copy of it is somewhere it shouldn't be. With `X-Session-Cookie: true`
+    the token is read from the cookie and the new one goes back into it.
     """
+    # Each mode reads only its own place: a cookie is never accepted without the header,
+    # so its token can't come back in a body.
+    token = refresh_cookie(request) if cookie_mode else (body.refresh_token if body else None)
     try:
-        tokens = auth.refresh(session, body.refresh_token)
+        if token is None:
+            raise auth.InvalidRefreshTokenError
+        tokens = auth.refresh(session, token)
     except auth.InvalidRefreshTokenError:
         raise ApiError(
             status.HTTP_401_UNAUTHORIZED, "invalid_refresh_token", "Invalid refresh token"
         ) from None
-    return _token_response(tokens)
+    return _token_response(tokens, response, cookie_mode)
 
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
-def logout(body: LogoutRequest, user: CurrentUser, session: SessionDep) -> None:
+def logout(
+    request: Request,
+    user: CurrentUser,
+    session: SessionDep,
+    response: Response,
+    body: LogoutRequest | None = None,
+    cookie_mode: SessionCookieMode = False,
+) -> None:
     """End this device's session (its refresh token), or every session with `all_devices`."""
-    auth.logout(session, user.id, body.refresh_token, body.all_devices)
+    body = body or LogoutRequest()
+    token = refresh_cookie(request) if cookie_mode else body.refresh_token
+    auth.logout(session, user.id, token, body.all_devices)
+    if cookie_mode:
+        clear_refresh_cookie(response)
 
 
 @router.post("/password", status_code=status.HTTP_204_NO_CONTENT)

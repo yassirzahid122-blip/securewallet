@@ -1,10 +1,16 @@
 // The only module that talks to the API.
 //
-// Tokens live in memory only, never in localStorage: a script injected into the page
-// could read localStorage, and a stolen refresh token keeps working for days. The cost
-// is that reloading the page logs you out.
+// The access token lives in memory only, never in localStorage, where any script
+// injected into the page could read it. The refresh token isn't in the page at all: the
+// API keeps it in an HttpOnly cookie that scripts can't read, and the browser sends it
+// back to /auth by itself. So a reload keeps you logged in: `resume()` swaps the cookie
+// for a new access token.
 
-export type Tokens = { access_token: string; refresh_token: string; expires_in: number };
+/** `refresh_token` is null here: the web app always asks for the cookie instead. */
+export type Tokens = { access_token: string; refresh_token: string | null; expires_in: number };
+
+/** Asks the API to keep the refresh token in an HttpOnly cookie, not in the response. */
+const COOKIE_MODE = { "X-Session-Cookie": "true" };
 export type Challenge = { two_factor_required: true; mfa_token: string; expires_in: number };
 export type User = {
   id: number;
@@ -155,7 +161,7 @@ type RequestOptions = {
 };
 
 export class Api {
-  private tokens: Tokens | null = null;
+  private accessToken: string | null = null;
   // One refresh at a time. Each refresh token works once, and sending a spent one is
   // treated as theft, which ends every session. So if three requests get a 401 at the
   // same moment, they all wait for the same refresh instead of starting three.
@@ -168,31 +174,39 @@ export class Api {
   ) {}
 
   get loggedIn(): boolean {
-    return this.tokens !== null;
+    return this.accessToken !== null;
   }
 
   async login(email: string, password: string): Promise<Tokens | Challenge> {
     const result = await this.request<Tokens | Challenge>("POST", "/auth/login", {
       form: { username: email, password },
+      headers: COOKIE_MODE,
       auth: false,
     });
-    if ("access_token" in result) this.tokens = result;
+    if ("access_token" in result) this.accessToken = result.access_token;
     return result;
   }
 
   async loginWithCode(mfaToken: string, code: string): Promise<void> {
-    this.tokens = await this.request<Tokens>("POST", "/auth/login/2fa", {
+    const tokens = await this.request<Tokens>("POST", "/auth/login/2fa", {
       json: { mfa_token: mfaToken, code },
+      headers: COOKIE_MODE,
       auth: false,
     });
+    this.accessToken = tokens.access_token;
+  }
+
+  /** After a reload: a new access token from the cookie, if the session is still alive. */
+  resume(): Promise<boolean> {
+    return this.refresh();
   }
 
   async logout(): Promise<void> {
-    const refresh = this.tokens?.refresh_token;
     try {
-      await this.request("POST", "/auth/logout", { json: { refresh_token: refresh } });
+      // The API ends the session the cookie belongs to, and deletes the cookie.
+      await this.request("POST", "/auth/logout", { json: {}, headers: COOKIE_MODE });
     } finally {
-      this.tokens = null;
+      this.accessToken = null;
     }
   }
 
@@ -289,7 +303,7 @@ export class Api {
     await this.request<void>("POST", "/auth/password", {
       json: { current_password: currentPassword, new_password: newPassword, code: code || null },
     });
-    this.tokens = null;
+    this.accessToken = null;
   }
 
   alerts = (status: "open" | "reviewed") =>
@@ -315,7 +329,7 @@ export class Api {
 
   private async blob(path: string): Promise<Blob> {
     let response = await this.send("GET", path, {});
-    if (response.status === 401 && this.tokens && (await isTokenError(response)) && (await this.refresh())) {
+    if (response.status === 401 && this.accessToken && (await isTokenError(response)) && (await this.refresh())) {
       response = await this.send("GET", path, {});
     }
     if (!response.ok) return this.read<Blob>(response);
@@ -326,13 +340,13 @@ export class Api {
     const response = await this.send(method, path, options);
     // Only an expired or revoked token is worth a refresh. A 401 for a wrong 2FA code or
     // password must reach the user as it is: retrying would send the same wrong code twice.
-    if (response.status === 401 && options.auth !== false && this.tokens && (await isTokenError(response))) {
+    if (response.status === 401 && options.auth !== false && this.accessToken && (await isTokenError(response))) {
       // The access token expired (15 minutes). Get a new pair and try once more, with
       // the same headers, so a payment keeps its Idempotency-Key.
       if (await this.refresh()) {
         return this.read<T>(await this.send(method, path, options));
       }
-      this.tokens = null;
+      this.accessToken = null;
       this.onSessionEnd();
     }
     return this.read<T>(response);
@@ -350,22 +364,20 @@ export class Api {
     } else if (options.form) {
       body = new URLSearchParams(options.form);
     }
-    if (options.auth !== false && this.tokens) {
-      headers.Authorization = `Bearer ${this.tokens.access_token}`;
+    if (options.auth !== false && this.accessToken) {
+      headers.Authorization = `Bearer ${this.accessToken}`;
     }
     return this.fetchImpl(this.base + path, { method, headers, body });
   }
 
   private refresh(): Promise<boolean> {
-    this.refreshing ??= (async () => {
-      const response = await this.send("POST", "/auth/refresh", {
-        json: { refresh_token: this.tokens?.refresh_token },
-        auth: false,
-      });
+    this.refreshing ??= oneTabAtATime(async () => {
+      // No body: the browser sends the cookie, and the new one comes back in a cookie.
+      const response = await this.send("POST", "/auth/refresh", { headers: COOKIE_MODE, auth: false });
       if (!response.ok) return false;
-      this.tokens = (await response.json()) as Tokens;
+      this.accessToken = ((await response.json()) as Tokens).access_token;
       return true;
-    })().finally(() => {
+    }).finally(() => {
       this.refreshing = null;
     });
     return this.refreshing;
@@ -384,6 +396,19 @@ export class Api {
     }
     return body as T;
   }
+}
+
+/**
+ * Runs `work` while holding a lock shared by every tab of the app.
+ *
+ * Each refresh uses up the cookie's token, and the API treats a second use as theft. Two
+ * tabs reloaded together would both send the same cookie, and the second would end every
+ * session. With the lock, the second tab waits, and by then the browser holds the new
+ * cookie. Browsers without Web Locks just run it.
+ */
+function oneTabAtATime(work: () => Promise<boolean>): Promise<boolean> {
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+  return locks ? locks.request("securewallet-refresh", work) : work();
 }
 
 async function isTokenError(response: Response): Promise<boolean> {

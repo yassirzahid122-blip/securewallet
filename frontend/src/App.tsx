@@ -47,6 +47,8 @@ function Screens({ api: given }: { api?: Api }) {
   const [user, setUser] = useState<User | null>(null);
   const [view, setView] = useState<View>({ page: "dashboard" });
   const [notice, setNotice] = useState("");
+  // On load, try to carry on the session from the HttpOnly cookie (a reload, a new tab).
+  const [resuming, setResuming] = useState(true);
 
   const api = useMemo(
     () =>
@@ -59,6 +61,20 @@ function Screens({ api: given }: { api?: Api }) {
   );
 
   useEffect(() => {
+    let current = true;
+    // In development React runs this twice; Api shares one refresh between both calls.
+    api
+      .resume()
+      .then((alive) => (alive ? api.me() : null))
+      .then((me) => current && me && setUser(me))
+      .catch(() => undefined) // no session: show the login page
+      .finally(() => current && setResuming(false));
+    return () => {
+      current = false;
+    };
+  }, [api]);
+
+  useEffect(() => {
     if (!user) setView({ page: "dashboard" });
   }, [user]);
 
@@ -66,6 +82,14 @@ function Screens({ api: given }: { api?: Api }) {
   useEffect(() => {
     window.scrollTo?.({ top: 0 });
   }, [view]);
+
+  if (!user && resuming) {
+    return (
+      <p className="resuming" role="status">
+        Opening {BANK_NAME}…
+      </p>
+    );
+  }
 
   if (!user) {
     return (

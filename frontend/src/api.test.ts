@@ -22,9 +22,10 @@ function fakeServer(handler: (call: Call) => Response | Promise<Response>) {
   return { calls, fetchImpl: fetchImpl as unknown as typeof fetch };
 }
 
+// In cookie mode the API never puts the refresh token in the body.
 const tokens = (n: number) => ({
   access_token: `access-${n}`,
-  refresh_token: `refresh-${n}`,
+  refresh_token: null,
   expires_in: 900,
 });
 
@@ -124,6 +125,59 @@ describe("Api", () => {
     expect(calls.filter((c) => c.url.endsWith("/auth/2fa/enable"))).toHaveLength(1);
     expect(calls.some((c) => c.url.endsWith("/auth/refresh"))).toBe(false);
     expect(onSessionEnd).not.toHaveBeenCalled();
+  });
+
+  it("asks for the cookie on login, refresh and logout, and sends no refresh token itself", async () => {
+    const { api, calls } = await loggedInApi((call) =>
+      call.url.endsWith("/auth/refresh") ? json(200, tokens(2)) : new Response(null, { status: 204 }),
+    );
+
+    await api.resume();
+    await api.logout();
+
+    const [login, refresh, logout] = calls;
+    expect(header(login!, "X-Session-Cookie")).toBe("true");
+    expect(header(refresh!, "X-Session-Cookie")).toBe("true");
+    expect(refresh!.init.body).toBeUndefined();
+    expect(header(logout!, "X-Session-Cookie")).toBe("true");
+    expect(logout!.init.body).toBe("{}");
+    expect(header(logout!, "Authorization")).toBe("Bearer access-2");
+    expect(api.loggedIn).toBe(false);
+  });
+
+  it("resumes a session after a reload from the cookie alone", async () => {
+    const { calls, fetchImpl } = fakeServer((call) =>
+      call.url.endsWith("/auth/refresh") ? json(200, tokens(5)) : json(200, { id: 1 }),
+    );
+    const api = new Api("/api", () => {}, fetchImpl);
+
+    expect(await api.resume()).toBe(true);
+    await api.me();
+
+    expect(header(calls[1]!, "Authorization")).toBe("Bearer access-5");
+  });
+
+  it("stays logged out when there is no session to resume", async () => {
+    const { fetchImpl } = fakeServer(() => json(401, { error: { code: "invalid_refresh_token", message: "" } }));
+    const api = new Api("/api", () => {}, fetchImpl);
+
+    expect(await api.resume()).toBe(false);
+    expect(api.loggedIn).toBe(false);
+  });
+
+  it("refreshes under a lock shared by every tab", async () => {
+    const held: string[] = [];
+    const request = vi.fn((name: string, work: () => Promise<boolean>) => {
+      held.push(name);
+      return work();
+    });
+    vi.stubGlobal("navigator", { ...navigator, locks: { request } });
+    const { fetchImpl } = fakeServer(() => json(200, tokens(3)));
+
+    await new Api("/api", () => {}, fetchImpl).resume();
+
+    expect(held).toEqual(["securewallet-refresh"]);
+    vi.unstubAllGlobals();
   });
 
   it("ends the session when the refresh is refused", async () => {

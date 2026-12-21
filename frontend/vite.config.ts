@@ -15,6 +15,8 @@ export default defineConfig({
         // API_URL points the app at another API, such as a second one on a test database.
         target: env.API_URL ?? "http://localhost:8000",
         rewrite: (path) => path.replace(/^\/api/, ""),
+        // The API scopes its session cookie to /auth; in the browser that path is /api/auth.
+        cookiePathRewrite: { "/auth": "/api/auth" },
       },
     },
   },

@@ -33,3 +33,12 @@ def names_for_wallets(session: Session, wallet_ids: Iterable[int]) -> dict[int, 
         .where(Wallet.id.in_(ids))
     ).all()
     return {wallet_id: short_name(full_name) for wallet_id, full_name in rows}
+
+
+def names_for_users(session: Session, user_ids: Iterable[int]) -> dict[int, str | None]:
+    """The short name of each user, in one query."""
+    ids = set(user_ids)
+    if not ids:
+        return {}
+    rows = session.execute(select(User.id, User.full_name).where(User.id.in_(ids))).all()
+    return {user_id: short_name(full_name) for user_id, full_name in rows}

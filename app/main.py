@@ -8,6 +8,7 @@ from app.api import (
     health,
     messages,
     payees,
+    requests,
     schedules,
     security_headers,
     transfers,
@@ -36,6 +37,7 @@ def create_app() -> FastAPI:
     app.include_router(messages.router)
     app.include_router(payees.router)
     app.include_router(schedules.router)
+    app.include_router(requests.router)
     app.include_router(admin.router)
     return app
 

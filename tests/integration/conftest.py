@@ -79,7 +79,8 @@ def empty_tables() -> Iterator[None]:
     with db.get_engine().begin() as connection:
         connection.execute(
             text(
-                "TRUNCATE scheduled_runs, scheduled_transfers, payees, checks, messages,"
+                "TRUNCATE money_requests, scheduled_runs, scheduled_transfers, payees, checks,"
+                " messages,"
                 " fraud_alerts, ledger_entries, transfers, refresh_tokens, idempotency_keys,"
                 " user_devices"
             )

@@ -1,4 +1,5 @@
 import type { Wallet } from "./api";
+import { t } from "./i18n";
 import type { BalancePoint } from "./ledger";
 
 export const BANK_NAME = "Atlas Savings & Trust";
@@ -6,12 +7,12 @@ export const BANK_NAME = "Atlas Savings & Trust";
 export const MAX_ACCOUNTS = 5;
 
 export function typeLabel(account: Pick<Wallet, "account_type">): string {
-  return account.account_type === "savings" ? "Savings" : "Checking";
+  return account.account_type === "savings" ? t("Savings") : t("Checking");
 }
 
 /** The name people gave the account, or its type: "Trip to Japan", "Checking". */
 export function accountName(account: Pick<Wallet, "account_type" | "nickname">): string {
-  return account.nickname ?? `${typeLabel(account)} account`;
+  return account.nickname ?? (account.account_type === "savings" ? t("Savings account") : t("Checking account"));
 }
 
 /** The account number, padded like a bank's: 2 becomes "0002". */

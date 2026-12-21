@@ -5,6 +5,7 @@ import { type Api, type Card, problem, type Wallet } from "./api";
 import { Icon } from "./Icon";
 import { formatMad, parseAmount } from "./money";
 import { useToast } from "./ui";
+import { t } from "./i18n";
 
 type Props = { api: Api; holder: string; newKey?: () => string };
 
@@ -37,7 +38,7 @@ export function CardsPage({ api, holder, newKey = () => crypto.randomUUID() }: P
   async function issue(account: Wallet) {
     try {
       const card = await api.issueCard(account.id);
-      toast(`Your card ending ${card.last4} is ready to use.`);
+      toast(t("Your card ending {last4} is ready to use.", { last4: card.last4 }));
       await load();
     } catch (caught) {
       setError(problem(caught));
@@ -49,17 +50,17 @@ export function CardsPage({ api, holder, newKey = () => crypto.randomUUID() }: P
   return (
     <div className="page cards-page">
       <header className="greeting">
-        <h1>Cards</h1>
-        <p>A virtual debit card for each checking account. Freeze it in a tap if you lose track of it.</p>
+        <h1>{t("Cards")}</h1>
+        <p>{t("A virtual debit card for each checking account. Freeze it in a tap if you lose track of it.")}</p>
       </header>
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {accounts === null && !error && <p className="muted">Loading your cards…</p>}
+      {accounts === null && !error && <p className="muted">{t("Loading your cards…")}</p>}
       {accounts && checking.length === 0 && (
-        <p className="muted">Cards are for checking accounts. Open one from the dashboard to get a card.</p>
+        <p className="muted">{t("Cards are for checking accounts. Open one from the dashboard to get a card.")}</p>
       )}
       <div className="card-list">
         {checking.map((account) => {
@@ -67,15 +68,15 @@ export function CardsPage({ api, holder, newKey = () => crypto.randomUUID() }: P
           return card ? (
             <CardPanel key={card.id} api={api} card={card} account={account} holder={holder} newKey={newKey} onChanged={load} />
           ) : (
-            <section key={account.id} className="card-slot" aria-label={`${accountName(account)}, no card yet`}>
+            <section key={account.id} className="card-slot" aria-label={t("{account}, no card yet", { account: accountName(account) })}>
               <div className="debit-card empty" aria-hidden="true">
                 <Icon name="card" size={32} />
               </div>
               <div>
                 <h2>{accountName(account)}</h2>
-                <p className="muted">No card on this account yet. It's free, and ready at once.</p>
+                <p className="muted">{t("No card on this account yet. It's free, and ready at once.")}</p>
                 <button type="button" className="primary" onClick={() => void issue(account)}>
-                  Get a virtual card
+                  {t("Get a virtual card")}
                 </button>
               </div>
             </section>
@@ -105,7 +106,11 @@ function CardPanel({ api, card, account, holder, newKey, onChanged }: PanelProps
   async function toggleFreeze() {
     try {
       await api.freezeCard(card.id, !frozen);
-      toast(frozen ? `Card ending ${card.last4} works again.` : `Card ending ${card.last4} is frozen. Card payments are refused.`);
+      toast(
+        frozen
+          ? t("Card ending {last4} works again.", { last4: card.last4 })
+          : t("Card ending {last4} is frozen. Card payments are refused.", { last4: card.last4 }),
+      );
       setError("");
       await onChanged();
     } catch (caught) {
@@ -118,42 +123,42 @@ function CardPanel({ api, card, account, holder, newKey, onChanged }: PanelProps
       <div className={frozen ? "debit-card frozen" : "debit-card"}>
         <span className="debit-card-top">
           <span>{accountName(account)}</span>
-          <span>Debit</span>
+          <span>{t("Debit")}</span>
         </span>
         <span className="demo-card-chip" aria-hidden="true" />
-        <span className="debit-card-number" aria-label={`Card ending ${card.last4}`}>
+        <span className="debit-card-number" aria-label={t("Card ending {last4}", { last4: card.last4 })}>
           •••• •••• •••• {card.last4}
         </span>
         <span className="debit-card-bottom">
           <span>{holder}</span>
           <span>
-            <span className="sr-only">Expires </span>
+            <span className="sr-only">{t("Expires")} </span>
             {mmyy}
           </span>
         </span>
         {frozen && (
           <span className="frozen-badge">
             <Icon name="snow" size={16} />
-            Frozen
+            {t("Frozen")}
           </span>
         )}
       </div>
       <div className="card-controls">
-        <h2 id={`card-${card.id}`}>Card ending {card.last4}</h2>
+        <h2 id={`card-${card.id}`}>{t("Card ending {last4}", { last4: card.last4 })}</h2>
         <p className="muted small">
-          Pays from {accountName(account)}, account {accountNumber(account.id)}.
+          {t("Pays from {account}, account {number}.", { account: accountName(account), number: accountNumber(account.id) })}
         </p>
         <div className="setting-row compact">
           <span className="setting-text">
-            <span className="setting-title">Freeze card</span>
-            <span className="muted small">Card payments stop. Transfers from the account still work.</span>
+            <span className="setting-title">{t("Freeze card")}</span>
+            <span className="muted small">{t("Card payments stop. Transfers from the account still work.")}</span>
           </span>
           <button
             type="button"
             role="switch"
             className="switch"
             aria-checked={frozen}
-            aria-label={`Freeze card ending ${card.last4}`}
+            aria-label={t("Freeze card ending {last4}", { last4: card.last4 })}
             onClick={() => void toggleFreeze()}
           >
             <span />
@@ -182,7 +187,7 @@ function LimitForm({ api, card, onChanged }: { api: Api; card: Card; onChanged: 
     if (amount && !amount.ok) return setError(amount.error);
     try {
       const updated = await api.setCardLimit(card.id, amount ? amount.centimes : null);
-      toast(updated.payment_limit ? `Each card payment can be up to ${formatMad(updated.payment_limit)}.` : "Limit removed.");
+      toast(updated.payment_limit ? t("Each card payment can be up to {amount}.", { amount: formatMad(updated.payment_limit) }) : t("Limit removed."));
       setError("");
       await onChanged();
     } catch (caught) {
@@ -193,12 +198,12 @@ function LimitForm({ api, card, onChanged }: { api: Api; card: Card; onChanged: 
   return (
     <form className="inline-form" onSubmit={save} noValidate>
       <label>
-        Most per payment, in MAD
-        <input inputMode="decimal" placeholder="No limit" value={text} onChange={(e) => setText(e.target.value)} />
+        {t("Most per payment, in MAD")}
+        <input inputMode="decimal" placeholder={t("No limit")} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       {/* An empty box means "no limit": the button then removes the one there is. */}
       <button type="submit" className="small-button" disabled={!text.trim() && card.payment_limit === null}>
-        {!text.trim() && card.payment_limit !== null ? "Remove limit" : "Save limit"}
+        {!text.trim() && card.payment_limit !== null ? t("Remove limit") : t("Save limit")}
       </button>
       {error && (
         <p className="error" role="alert">
@@ -226,7 +231,13 @@ function TryPayment({ api, card, newKey, onPaid }: { api: Api; card: Card; newKe
     setBusy(true);
     try {
       await api.payWithCard(card.id, shop, amount.centimes, key);
-      toast(`Paid ${formatMad(amount.centimes)} at ${shop.trim()} with the card ending ${card.last4}.`);
+      toast(
+        t("Paid {amount} at {shop} with the card ending {last4}.", {
+          amount: formatMad(amount.centimes),
+          shop: shop.trim(),
+          last4: card.last4,
+        }),
+      );
       setText("");
       setError("");
       setKey(newKey());
@@ -240,10 +251,10 @@ function TryPayment({ api, card, newKey, onPaid }: { api: Api; card: Card; newKe
 
   return (
     <details className="try-payment">
-      <summary>Try a card payment</summary>
+      <summary>{t("Try a card payment")}</summary>
       <form className="inline-form" onSubmit={pay} noValidate>
         <label>
-          Shop
+          {t("Shop")}
           <input
             maxLength={40}
             value={shop}
@@ -254,7 +265,7 @@ function TryPayment({ api, card, newKey, onPaid }: { api: Api; card: Card; newKe
           />
         </label>
         <label>
-          Amount in MAD
+          {t("Amount in MAD")}
           <input
             inputMode="decimal"
             value={text}
@@ -265,7 +276,7 @@ function TryPayment({ api, card, newKey, onPaid }: { api: Api; card: Card; newKe
           />
         </label>
         <button type="submit" className="primary small-button" disabled={busy || !shop.trim()}>
-          {busy ? "Paying…" : "Pay"}
+          {busy ? t("Paying…") : t("Pay")}
         </button>
         {error && (
           <p className="error" role="alert">
@@ -273,7 +284,7 @@ function TryPayment({ api, card, newKey, onPaid }: { api: Api; card: Card; newKe
           </p>
         )}
       </form>
-      <p className="muted small">A demo shop payment. It leaves the account like a real one and shows in its activity.</p>
+      <p className="muted small">{t("A demo shop payment. It leaves the account like a real one and shows in its activity.")}</p>
     </details>
   );
 }

@@ -4,6 +4,7 @@ import { type Api, ApiError, type HistoryItem, type Wallet } from "./api";
 import { Icon } from "./Icon";
 import { type Payee, recentPayees } from "./ledger";
 import { SendMoney } from "./SendMoney";
+import { t } from "./i18n";
 
 type Props = { api: Api; from?: number };
 
@@ -24,7 +25,7 @@ export function TransferPage({ api, from }: Props) {
       setHistory(histories.flat().sort((a, b) => b.created_at.localeCompare(a.created_at)));
       setError("");
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Can't reach the server.");
+      setError(caught instanceof ApiError ? t(caught.message) : t("Can't reach the server."));
     }
   }, [api]);
 
@@ -35,8 +36,8 @@ export function TransferPage({ api, from }: Props) {
   return (
     <div className="page transfer-page">
       <header className="greeting">
-        <h1>Transfer</h1>
-        <p>Move money between your accounts, or send it to someone else's. It arrives at once.</p>
+        <h1>{t("Transfer")}</h1>
+        <p>{t("Move money between your accounts, or send it to someone else's. It arrives at once.")}</p>
       </header>
       <div className="page-columns">
         <div>
@@ -45,7 +46,7 @@ export function TransferPage({ api, from }: Props) {
               {error}
             </p>
           )}
-          {accounts === null && !error && <p className="muted">Loading your accounts…</p>}
+          {accounts === null && !error && <p className="muted">{t("Loading your accounts…")}</p>}
           {accounts && (
             <SendMoney
               api={api}
@@ -61,11 +62,11 @@ export function TransferPage({ api, from }: Props) {
             <Icon name="help" />
           </span>
           <div>
-            <h2 id="tips-heading">Good to know</h2>
+            <h2 id="tips-heading">{t("Good to know")}</h2>
             <ul className="tip-list">
-              <li>Transfers are free and arrive straight away, any day of the week.</li>
-              <li>Before you send, you'll see the name on the other account. If it's not who you expect, stop.</li>
-              <li>We'll never ask you to move money to a "safe account". Anyone who does is a scammer.</li>
+              <li>{t("Transfers are free and arrive straight away, any day of the week.")}</li>
+              <li>{t("Before you send, you'll see the name on the other account. If it's not who you expect, stop.")}</li>
+              <li>{t("We'll never ask you to move money to a \"safe account\". Anyone who does is a scammer.")}</li>
             </ul>
           </div>
         </aside>

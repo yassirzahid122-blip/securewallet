@@ -5,14 +5,15 @@ import { AdminInbox } from "./AdminInbox";
 import { AdminLimits } from "./AdminLimits";
 import { type Alert, type Api, ApiError } from "./api";
 import { formatMad } from "./money";
+import { locale, msg, t } from "./i18n";
 
 type Section = "alerts" | "checks" | "messages" | "limits";
 
 const SECTIONS: { id: Section; label: string; support: boolean }[] = [
-  { id: "alerts", label: "Fraud alerts", support: false },
-  { id: "checks", label: "Check deposits", support: false },
-  { id: "messages", label: "Messages", support: true },
-  { id: "limits", label: "Limits", support: false },
+  { id: "alerts", label: msg("Fraud alerts"), support: false },
+  { id: "checks", label: msg("Check deposits"), support: false },
+  { id: "messages", label: msg("Messages"), support: true },
+  { id: "limits", label: msg("Limits"), support: false },
 ];
 
 /**
@@ -25,14 +26,14 @@ export function AdminPage({ api, supportOnly = false }: { api: Api; supportOnly?
   return (
     <div className="page admin-page">
       <header className="greeting">
-        <h1>{supportOnly ? "Bank support" : "Bank admin"}</h1>
+        <h1>{supportOnly ? t("Bank support") : t("Bank admin")}</h1>
         <p>
           {supportOnly
-            ? "Read and answer customers' messages."
-            : "Review flagged payments and checks, answer customers, and set account limits."}
+            ? t("Read and answer customers' messages.")
+            : t("Review flagged payments and checks, answer customers, and set account limits.")}
         </p>
       </header>
-      <div className="segmented tabs" role="tablist" aria-label="Admin sections">
+      <div className="segmented tabs" role="tablist" aria-label={t("Admin sections")}>
         {sections.map((item) => (
           <button
             key={item.id}
@@ -41,7 +42,7 @@ export function AdminPage({ api, supportOnly = false }: { api: Api; supportOnly?
             aria-selected={section === item.id}
             onClick={() => setSection(item.id)}
           >
-            {item.label}
+            {t(item.label)}
           </button>
         ))}
       </div>
@@ -87,39 +88,38 @@ function FraudAlerts({ api }: { api: Api }) {
   return (
     <section className="admin">
       <p className="muted">
-        The rules never block a payment. They flag it here, and you decide: dismiss it, or confirm it and
-        freeze the account so it can't send money.
+        {t("The rules never block a payment. They flag it here, and you decide: dismiss it, or confirm it and freeze the account so it can't send money.")}
       </p>
-      <div className="segmented" role="group" aria-label="Which alerts">
+      <div className="segmented" role="group" aria-label={t("Which alerts")}>
         {(["open", "reviewed"] as const).map((value) => (
           <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>
-            {value === "open" ? "To review" : "Reviewed"}
+            {value === "open" ? t("To review") : t("Reviewed")}
           </button>
         ))}
       </div>
 
       {error && <p className="error" role="alert">{error}</p>}
-      {alerts === null && <p className="muted">Loading alerts…</p>}
+      {alerts === null && <p className="muted">{t("Loading alerts…")}</p>}
       {alerts?.length === 0 && !error && (
-        <p className="muted">{status === "open" ? "Nothing to review." : "No reviewed alerts yet."}</p>
+        <p className="muted">{status === "open" ? t("Nothing to review.") : t("No reviewed alerts yet.")}</p>
       )}
 
       {alerts && alerts.length > 0 && (
         <table className="alerts">
           <thead>
             <tr>
-              <th scope="col">Raised</th>
-              <th scope="col">Customer and account</th>
-              <th scope="col">Why</th>
-              <th scope="col">{status === "open" ? "Decision" : "Outcome"}</th>
+              <th scope="col">{t("Raised")}</th>
+              <th scope="col">{t("Customer and account")}</th>
+              <th scope="col">{t("Why")}</th>
+              <th scope="col">{status === "open" ? t("Decision") : t("Outcome")}</th>
             </tr>
           </thead>
           <tbody>
             {alerts.map((alert) => (
               <tr key={alert.id}>
-                <td className="date">{new Date(alert.created_at).toLocaleString("en-GB")}</td>
+                <td className="date">{new Date(alert.created_at).toLocaleString(locale())}</td>
                 <td>
-                  {alert.user_email}
+                  <bdi>{alert.user_email}</bdi>
                   <br />
                   <span className="muted">account {alert.wallet_id}, transfer {alert.transfer_id}</span>
                 </td>
@@ -128,18 +128,18 @@ function FraudAlerts({ api }: { api: Api }) {
                   {status === "open" ? (
                     <div className="actions">
                       <button type="button" onClick={() => void review(alert, { resolution: "dismissed", freeze: false })}>
-                        Dismiss
+                        {t("Dismiss")}
                       </button>
                       <button
                         type="button"
                         className="danger"
                         onClick={() => void review(alert, { resolution: "confirmed", freeze: true })}
                       >
-                        Confirm and freeze
+                        {t("Confirm and freeze")}
                       </button>
                     </div>
                   ) : (
-                    <span>{alert.resolution === "confirmed" ? "Confirmed" : "Dismissed"}</span>
+                    <span>{alert.resolution === "confirmed" ? t("Confirmed") : t("Dismissed")}</span>
                   )}
                 </td>
               </tr>
@@ -155,22 +155,31 @@ function explain(alert: Alert): string {
   const d = alert.details;
   switch (alert.rule) {
     case "velocity":
-      return `${String(d.transfers_last_minute)} transfers in a minute (limit ${String(d.limit)})`;
+      return t("{count} transfers in a minute (limit {limit})", {
+        count: String(d.transfers_last_minute),
+        limit: String(d.limit),
+      });
     case "unusual_amount":
-      return `${formatMad(Number(d.amount))}, against a usual ${formatMad(Number(d.average))}`;
+      return t("{amount}, against a usual {average}", {
+        amount: formatMad(Number(d.amount)),
+        average: formatMad(Number(d.average)),
+      });
     case "new_device_large_transfer":
-      return `${formatMad(Number(d.amount))} from a device first seen in the last ${String(d.device_hours)} hours`;
+      return t("{amount} from a device first seen in the last {hours} hours", {
+        amount: formatMad(Number(d.amount)),
+        hours: String(d.device_hours),
+      });
     default:
       return alert.rule;
   }
 }
 
 export function adminError(caught: unknown): string {
-  if (!(caught instanceof ApiError)) return "Can't reach the server.";
+  if (!(caught instanceof ApiError)) return t("Can't reach the server.");
   if (caught.code === "two_factor_login_required") {
-    return "Admin pages need a two-factor login. Log out, then log in again with your code.";
+    return t("Admin pages need a two-factor login. Log out, then log in again with your code.");
   }
-  if (caught.code === "alert_already_reviewed") return "Another admin already reviewed that alert.";
-  if (caught.code === "check_already_reviewed") return "Another admin already reviewed that check.";
-  return caught.message;
+  if (caught.code === "alert_already_reviewed") return t("Another admin already reviewed that alert.");
+  if (caught.code === "check_already_reviewed") return t("Another admin already reviewed that check.");
+  return t(caught.message);
 }

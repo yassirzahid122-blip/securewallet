@@ -5,6 +5,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Go } from "./App";
 import type { Api, Notice } from "./api";
 import { Icon } from "./Icon";
+import { locale, t, tp } from "./i18n";
 import { noticeText, noticeView } from "./notices";
 import { useToast } from "./ui";
 
@@ -107,7 +108,7 @@ export function Bell({ notices, go }: { notices: Notice[]; go: Go }) {
         type="button"
         className="theme-toggle bell-button"
         aria-expanded={open}
-        aria-label={unread ? `Notifications, ${unread} new` : "Notifications"}
+        aria-label={unread ? tp(unread, "Notifications, {count} new", "Notifications, {count} new") : t("Notifications")}
         onClick={toggle}
       >
         <Icon name="bell" />
@@ -118,10 +119,12 @@ export function Bell({ notices, go }: { notices: Notice[]; go: Go }) {
         )}
       </button>
       {open && (
-        <div className="bell-panel" role="dialog" aria-label="Notifications">
-          <h2>Notifications</h2>
+        <div className="bell-panel" role="dialog" aria-label={t("Notifications")}>
+          <h2>{t("Notifications")}</h2>
           {notices.length === 0 ? (
-            <p className="muted small">Nothing yet. Money you receive, checks and answers from the bank show up here.</p>
+            <p className="muted small">
+              {t("Nothing yet. Money you receive, checks and answers from the bank show up here.")}
+            </p>
           ) : (
             <ul>
               {notices.map((notice) => (
@@ -135,7 +138,7 @@ export function Bell({ notices, go }: { notices: Notice[]; go: Go }) {
                   >
                     <span>{noticeText(notice)}</span>
                     <time className="muted small" dateTime={notice.at}>
-                      {new Date(notice.at).toLocaleString("en-GB", {
+                      {new Date(notice.at).toLocaleString(locale(), {
                         day: "numeric",
                         month: "short",
                         hour: "2-digit",

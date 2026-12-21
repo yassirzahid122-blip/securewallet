@@ -10,6 +10,7 @@ import { balanceSeries, counterpartyLabel, type LedgerRow, monthTotals, withRunn
 import { TransactionPanel } from "./TransactionPanel";
 import { usePrivacy, useToast } from "./ui";
 import { useLiveVersion } from "./live";
+import { joinList, locale, msg, t, tp, tx } from "./i18n";
 
 type Props = { api: Api; user: User; go: Go };
 
@@ -38,7 +39,7 @@ export function DashboardPage({ api, user, go }: Props) {
       setData({ accounts, checks, histories: new Map(accounts.map((account, i) => [account.id, histories[i] ?? []])) });
       setError("");
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Can't reach the server.");
+      setError(caught instanceof ApiError ? t(caught.message) : t("Can't reach the server."));
     }
   }, [api]);
 
@@ -82,7 +83,7 @@ export function DashboardPage({ api, user, go }: Props) {
   const ownIds = new Set(accounts.map((account) => account.id));
   // Money moved between your own accounts is neither in nor out for you as a whole.
   const month = monthTotals(allHistory.filter((item) => !ownIds.has(item.counterparty_wallet_id ?? -1)));
-  const monthName = new Date().toLocaleDateString("en-GB", { month: "long" });
+  const monthName = new Date().toLocaleDateString(locale(), { month: "long" });
   const pending = checks.filter((check) => check.status === "pending");
   const firstName = user.full_name?.split(/\s+/)[0];
   const savings = accounts.filter((account) => account.account_type === "savings");
@@ -91,33 +92,32 @@ export function DashboardPage({ api, user, go }: Props) {
     <div className="home dashboard">
       <header className="greeting">
         <h1>
-          {greeting()}
-          {firstName ? `, ${firstName}` : ""}
+          {firstName ? t("{greeting}, {name}", { greeting: greeting(), name: firstName }) : greeting()}
         </h1>
         <p>
-          {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+          {new Date().toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
         </p>
       </header>
 
       <div className="home-main">
         <section className="account-card" aria-labelledby="total-heading">
           <div className="card-top">
-            <h2 id="total-heading">Total across your accounts</h2>
+            <h2 id="total-heading">{t("Total across your accounts")}</h2>
             <span className="chip">
-              {accounts.length} {accounts.length === 1 ? "account" : "accounts"}
+              {tp(accounts.length, "{count} account", "{count} accounts")}
             </span>
           </div>
           <div className="card-balance">
             <div>
-              <p className="card-label">Total balance</p>
+              <p className="card-label">{t("Total balance")}</p>
               <Amount centimes={total} size="hero" />
             </div>
             <button
               type="button"
               className="icon-button on-blue"
               aria-pressed={privacy.hidden}
-              aria-label="Hide amounts"
-              title={privacy.hidden ? "Show amounts" : "Hide amounts"}
+              aria-label={t("Hide amounts")}
+              title={privacy.hidden ? t("Show amounts") : t("Hide amounts")}
               onClick={privacy.toggle}
             >
               <Icon name={privacy.hidden ? "eye" : "eyeOff"} />
@@ -126,41 +126,49 @@ export function DashboardPage({ api, user, go }: Props) {
           <BalanceChart points={chart} />
           <div className="card-bottom">
             <span>
-              In {monthName}: <b>+<Amount centimes={month.moneyIn} /></b> in,{" "}
-              <b>
-                <Amount centimes={-month.moneyOut} />
-              </b>{" "}
-              out
+              {tx("In {month}: {in} in, {out} out", {
+                month: monthName,
+                in: (
+                  <b>
+                    +<Amount centimes={month.moneyIn} />
+                  </b>
+                ),
+                out: (
+                  <b>
+                    <Amount centimes={-month.moneyOut} />
+                  </b>
+                ),
+              })}
             </span>
           </div>
         </section>
 
-        <div className="quick-actions" role="group" aria-label="Quick actions">
-          <QuickAction icon="transfer" label="Transfer" onClick={() => go({ page: "transfer" })} />
-          <QuickAction icon="checkDeposit" label="Deposit a check" onClick={() => go({ page: "deposit" })} />
+        <div className="quick-actions" role="group" aria-label={t("Quick actions")}>
+          <QuickAction icon="transfer" label={t("Transfer")} onClick={() => go({ page: "transfer" })} />
+          <QuickAction icon="checkDeposit" label={t("Deposit a check")} onClick={() => go({ page: "deposit" })} />
           <QuickAction
             icon="plus"
-            label="Open account"
+            label={t("Open account")}
             onClick={() => setOpening(true)}
             disabled={accounts.length >= MAX_ACCOUNTS}
           />
-          <QuickAction icon="help" label="Get help" onClick={() => go({ page: "help" })} />
+          <QuickAction icon="help" label={t("Get help")} onClick={() => go({ page: "help" })} />
         </div>
 
         <section className="accounts" aria-labelledby="accounts-heading">
           <div className="section-head">
-            <h2 id="accounts-heading">Your accounts</h2>
+            <h2 id="accounts-heading">{t("Your accounts")}</h2>
             {accounts.length < MAX_ACCOUNTS && !opening && (
               <button type="button" className="link" onClick={() => setOpening(true)}>
-                Open an account
+                {t("Open an account")}
               </button>
             )}
           </div>
           {accounts.length === 0 && !opening && (
             <div className="empty-inline">
-              <p>You don't have an account yet. Open a checking account to receive and send money.</p>
+              <p>{t("You don't have an account yet. Open a checking account to receive and send money.")}</p>
               <button type="button" className="primary" onClick={() => setOpening(true)}>
-                Open an account
+                {t("Open an account")}
               </button>
             </div>
           )}
@@ -174,14 +182,14 @@ export function DashboardPage({ api, user, go }: Props) {
                   <span className="account-text">
                     <span className="account-name">{accountName(account)}</span>
                     <span className="account-meta">
-                      {typeLabel(account)}, no. {accountNumber(account.id)}
-                      {account.status !== "active" && <span className="chip frozen small-chip">Frozen</span>}
+                      {t("{type}, no. {number}", { type: typeLabel(account), number: accountNumber(account.id) })}
+                      {account.status !== "active" && <span className="chip frozen small-chip">{t("Frozen")}</span>}
                     </span>
                   </span>
                   <span className="account-balance">
                     <Amount centimes={account.balance} />
                     <span className="muted small" aria-hidden="true">
-                      MAD
+                      {t("MAD")}
                     </span>
                   </span>
                   <Icon name="chevron" size={18} />
@@ -205,11 +213,11 @@ export function DashboardPage({ api, user, go }: Props) {
 
         <section className="activity" aria-labelledby="recent-heading">
           <div className="section-head">
-            <h2 id="recent-heading">Recent activity</h2>
-            <span className="muted small">All accounts</span>
+            <h2 id="recent-heading">{t("Recent activity")}</h2>
+            <span className="muted small">{t("All accounts")}</span>
           </div>
           {recent.length === 0 ? (
-            <p className="muted">No movements yet. Money in and out of any of your accounts will show here.</p>
+            <p className="muted">{t("No movements yet. Money in and out of any of your accounts will show here.")}</p>
           ) : (
             <ul>
               {recent.map((row) => (
@@ -230,14 +238,18 @@ export function DashboardPage({ api, user, go }: Props) {
             </span>
             <div>
               <h2 id="pending-heading">
-                {pending.length === 1 ? "1 check being reviewed" : `${pending.length} checks being reviewed`}
+                {tp(pending.length, "{count} check being reviewed", "{count} checks being reviewed")}
               </h2>
               <p className="muted small">
-                <Amount centimes={pending.reduce((sum, check) => sum + check.amount, 0)} /> MAD will reach your
-                account once the bank approves {pending.length === 1 ? "it" : "them"}, usually within one business day.
+                {tx(
+                  pending.length === 1
+                    ? msg("{amount} MAD will reach your account once the bank approves it, usually within one business day.")
+                    : msg("{amount} MAD will reach your account once the bank approves them, usually within one business day."),
+                  { amount: <Amount centimes={pending.reduce((sum, check) => sum + check.amount, 0)} /> },
+                )}
               </p>
               <button type="button" className="link" onClick={() => go({ page: "deposit" })}>
-                See your checks
+                {t("See your checks")}
               </button>
             </div>
           </section>
@@ -249,15 +261,15 @@ export function DashboardPage({ api, user, go }: Props) {
               <Icon name="savings" />
             </span>
             <div>
-              <h2 id="savings-heading">Savings</h2>
+              <h2 id="savings-heading">{t("Savings")}</h2>
               <p className="side-figure">
-                <Amount centimes={totalBalance(savings)} /> <span className="muted small">MAD saved</span>
+                <Amount centimes={totalBalance(savings)} /> <span className="muted small">{t("MAD saved")}</span>
               </p>
               <p className="muted small">
-                {savings.map((account) => accountName(account)).join(", ")}
+                {joinList(savings.map((account) => accountName(account)))}
               </p>
               <button type="button" className="link" onClick={() => go({ page: "transfer" })}>
-                Move money to savings
+                {t("Move money to savings")}
               </button>
             </div>
           </section>
@@ -268,14 +280,14 @@ export function DashboardPage({ api, user, go }: Props) {
             <Icon name="chat" />
           </span>
           <div>
-            <h2 id="help-heading">Need a hand?</h2>
-            <p className="muted small">Get instant answers to common questions, or write to our team.</p>
+            <h2 id="help-heading">{t("Need a hand?")}</h2>
+            <p className="muted small">{t("Get instant answers to common questions, or write to our team.")}</p>
             <div className="side-actions">
               <button type="button" className="link" onClick={() => go({ page: "help" })}>
-                Get help
+                {t("Get help")}
               </button>
               <button type="button" className="link" onClick={() => go({ page: "help", tab: "messages" })}>
-                Message the bank
+                {t("Message the bank")}
               </button>
             </div>
           </div>
@@ -307,15 +319,15 @@ function OpenAccount({ api, hasSavings, onCancel, onOpened }: OpenAccountProps) 
     setError("");
     try {
       const account = await api.openAccount(type, nickname);
-      toast(`${accountName(account)} is open, account number ${accountNumber(account.id)}.`);
+      toast(t("{name} is open, account number {number}.", { name: accountName(account), number: accountNumber(account.id) }));
       await onOpened(account);
     } catch (caught) {
       setError(
         caught instanceof ApiError && caught.code === "account_limit"
-          ? `You already have ${MAX_ACCOUNTS} accounts, the most we allow.`
+          ? t("You already have {count} accounts, the most we allow.", { count: String(MAX_ACCOUNTS) })
           : caught instanceof ApiError && caught.code === "validation_error"
-            ? "Keep the name to 40 characters, on one line."
-            : "The account couldn't be opened. Try again.",
+            ? t("Keep the name to 40 characters, on one line.")
+            : t("The account couldn't be opened. Try again."),
       );
       setBusy(false);
     }
@@ -323,12 +335,12 @@ function OpenAccount({ api, hasSavings, onCancel, onOpened }: OpenAccountProps) 
 
   return (
     <form className="open-account" onSubmit={submit} aria-labelledby="open-heading">
-      <h3 id="open-heading">Open an account</h3>
-      <div className="type-choice" role="radiogroup" aria-label="Account type">
+      <h3 id="open-heading">{t("Open an account")}</h3>
+      <div className="type-choice" role="radiogroup" aria-label={t("Account type")}>
         {(
           [
-            ["checking", "Checking", "For everyday spending, bills and payments"],
-            ["savings", "Savings", "Put money aside for a goal, apart from your spending"],
+            ["checking", msg("Checking"), msg("For everyday spending, bills and payments")],
+            ["savings", msg("Savings"), msg("Put money aside for a goal, apart from your spending")],
           ] as const
         ).map(([value, label, detail]) => (
           <label key={value} className={type === value ? "type-option chosen" : "type-option"}>
@@ -343,17 +355,17 @@ function OpenAccount({ api, hasSavings, onCancel, onOpened }: OpenAccountProps) 
               <Icon name={value === "savings" ? "savings" : "wallet"} />
             </span>
             <span>
-              <b>{label}</b>
-              <span className="muted small">{detail}</span>
+              <b>{t(label)}</b>
+              <span className="muted small">{t(detail)}</span>
             </span>
           </label>
         ))}
       </div>
       <label>
-        Name <span className="optional">(optional)</span>
+        {t("Name")} <span className="optional">{t("(optional)")}</span>
         <input
           maxLength={40}
-          placeholder={type === "savings" ? "Holidays, new car, rainy day…" : "Bills, everyday…"}
+          placeholder={type === "savings" ? t("Holidays, new car, rainy day…") : t("Bills, everyday…")}
           value={nickname}
           onChange={(e) => setNickname(e.target.value)}
         />
@@ -365,10 +377,10 @@ function OpenAccount({ api, hasSavings, onCancel, onOpened }: OpenAccountProps) 
       )}
       <div className="form-actions">
         <button type="submit" className="primary" disabled={busy}>
-          {busy ? "Opening…" : `Open ${type} account`}
+          {busy ? t("Opening…") : type === "savings" ? t("Open savings account") : t("Open checking account")}
         </button>
         <button type="button" className="quiet" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </button>
       </div>
     </form>
@@ -382,8 +394,8 @@ export function MovementButton({ row, own, account, onOpen }: MovementProps) {
   const kind = row.kind === "deposit" ? "deposit" : row.amount > 0 ? "in" : "out";
   const time = new Date(row.created_at);
   const when = isToday(time)
-    ? time.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })
-    : time.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    ? time.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })
+    : time.toLocaleDateString(locale(), { day: "numeric", month: "short" });
   return (
     <button type="button" className={`movement ${kind}`} onClick={onOpen}>
       <span className="movement-icon">
@@ -392,9 +404,7 @@ export function MovementButton({ row, own, account, onOpen }: MovementProps) {
       <span className="movement-text">
         <span className="movement-title">{counterpartyLabel(row, own)}</span>
         <span className="movement-meta">
-          {[row.note && !row.note.startsWith("Mobile check deposit") ? row.note : "", account, when]
-            .filter(Boolean)
-            .join(", ")}
+          {joinList([row.note && !row.note.startsWith("Mobile check deposit") ? row.note : "", account, when].filter(Boolean))}
         </span>
       </span>
       <span className="movement-amounts">
@@ -402,7 +412,7 @@ export function MovementButton({ row, own, account, onOpen }: MovementProps) {
           <Amount centimes={row.amount} signed />
         </span>
         <span className="movement-balance">
-          Balance <Amount centimes={row.balanceAfter} />
+          {t("Balance")} <Amount centimes={row.balanceAfter} />
         </span>
       </span>
     </button>
@@ -417,7 +427,7 @@ function DashboardSkeleton() {
   return (
     <div className="home" aria-busy="true">
       <p className="sr-only" role="status">
-        Loading your accounts…
+        {t("Loading your accounts…")}
       </p>
       <div className="home-main" aria-hidden="true">
         <div className="skeleton skeleton-title" />
@@ -450,7 +460,7 @@ export function QuickAction({ icon, label, onClick, disabled }: QuickActionProps
 
 export function greeting(): string {
   const hour = new Date().getHours();
-  if (hour < 12) return "Good morning";
-  if (hour < 18) return "Good afternoon";
-  return "Good evening";
+  if (hour < 12) return t("Good morning");
+  if (hour < 18) return t("Good afternoon");
+  return t("Good evening");
 }

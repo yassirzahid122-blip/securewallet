@@ -5,13 +5,14 @@ import { type Api, type Payee, problem, type Wallet } from "./api";
 import { Payees } from "./Payees";
 import { Requests } from "./Requests";
 import { Schedules } from "./Schedules";
+import { msg, t } from "./i18n";
 
 export type PaymentsTab = "requests" | "scheduled" | "payees";
 
 const TABS: { id: PaymentsTab; label: string }[] = [
-  { id: "requests", label: "Requests" },
-  { id: "scheduled", label: "Scheduled" },
-  { id: "payees", label: "Payees" },
+  { id: "requests", label: msg("Requests") },
+  { id: "scheduled", label: msg("Scheduled") },
+  { id: "payees", label: msg("Payees") },
 ];
 
 /** What each tab needs: your accounts and the people you saved. */
@@ -27,7 +28,7 @@ export function whoIs(walletId: number, accounts: Wallet[], payees: Payee[]): st
   const own = accounts.find((account) => account.id === walletId);
   if (own) return accountName(own);
   const payee = payees.find((p) => p.wallet_id === walletId);
-  return payee ? payee.nickname : `account ${accountNumber(walletId)}`;
+  return payee ? payee.nickname : t("account {number}", { number: accountNumber(walletId) });
 }
 
 /** Money that isn't a one-off transfer: asking for it, paying on a schedule, and the people you pay. */
@@ -57,10 +58,10 @@ export function PaymentsPage({ api, tab: first = "requests" }: { api: Api; tab?:
   return (
     <div className="page payments-page">
       <header className="greeting">
-        <h1>Payments</h1>
-        <p>Ask someone for money, set up payments that repeat, and keep the people you pay in one place.</p>
+        <h1>{t("Payments")}</h1>
+        <p>{t("Ask someone for money, set up payments that repeat, and keep the people you pay in one place.")}</p>
       </header>
-      <div className="segmented tabs" role="tablist" aria-label="Payments">
+      <div className="segmented tabs" role="tablist" aria-label={t("Payments")}>
         {TABS.map((item) => (
           <button
             key={item.id}
@@ -69,7 +70,7 @@ export function PaymentsPage({ api, tab: first = "requests" }: { api: Api; tab?:
             aria-selected={tab === item.id}
             onClick={() => setTab(item.id)}
           >
-            {item.label}
+            {t(item.label)}
           </button>
         ))}
       </div>
@@ -78,7 +79,7 @@ export function PaymentsPage({ api, tab: first = "requests" }: { api: Api; tab?:
           {error}
         </p>
       )}
-      {!data && !error && <p className="muted">Loading…</p>}
+      {!data && !error && <p className="muted">{t("Loading…")}</p>}
       {data && tab === "requests" && <Requests {...data} />}
       {data && tab === "scheduled" && <Schedules {...data} />}
       {data && tab === "payees" && <Payees {...data} />}

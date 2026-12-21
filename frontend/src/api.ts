@@ -6,6 +6,8 @@
 // back to /auth by itself. So a reload keeps you logged in: `resume()` swaps the cookie
 // for a new access token.
 
+import { msg, t } from "./i18n";
+
 /** `refresh_token` is null here: the web app always asks for the cookie instead. */
 export type Tokens = { access_token: string; refresh_token: string | null; expires_in: number };
 
@@ -146,9 +148,63 @@ export type Alert = {
   resolution: string | null;
 };
 
+/**
+ * The API's fixed error sentences (app/api, app/services), listed so the app has them in
+ * French and Arabic: t(caught.message) shows the translation, and any sentence not listed
+ * (one with a live figure in it, say) falls back to the API's English.
+ */
+export const API_MESSAGES = [
+  msg("Admins only"),
+  msg("Not authenticated"),
+  msg("Bank staff only"),
+  msg("Admin routes need a login with a 2FA code"),
+  msg("Alert not found"),
+  msg("Alert was already reviewed"),
+  msg("Cannot transfer to the same wallet"),
+  msg("Card not found"),
+  msg("Cards are for checking accounts"),
+  msg("Check not found"),
+  msg("Customer not found"),
+  msg("Each photo must be 5 MB or less"),
+  msg("Email already registered"),
+  msg("Goals are for savings accounts"),
+  msg("Incorrect email or password"),
+  msg("Incorrect password or code"),
+  msg("Incorrect password"),
+  msg("Insufficient funds"),
+  msg("Internal server error"),
+  msg("Invalid code"),
+  msg("Invalid or expired code"),
+  msg("No other account has this number"),
+  msg("No other customer has this account number"),
+  msg("No other customer's account has this number"),
+  msg("No wallet has this number"),
+  msg("Payee not found"),
+  msg("Photos must be JPEG or PNG images of the check"),
+  msg("Recipient wallet not found"),
+  msg("Request is invalid"),
+  msg("Request not found"),
+  msg("Scheduled transfer not found"),
+  msg("The account is frozen"),
+  msg("The first payment must be today or later"),
+  msg("The goal date must be in the future"),
+  msg("This account already has a card"),
+  msg("This account is already a payee"),
+  msg("This card is frozen"),
+  msg("This check was already deposited"),
+  msg("This check was already reviewed"),
+  msg("This request was already answered"),
+  msg("Too many requests, try again later"),
+  msg("Wallet is not active"),
+  msg("Wallet not found"),
+  msg("Wallets use different currencies"),
+];
+
 /** What to tell the person when a call fails: the API's own message, or that it's unreachable. */
 export function problem(caught: unknown): string {
-  return caught instanceof ApiError ? caught.message : "Can't reach the server. Check your connection and try again.";
+  return caught instanceof ApiError
+    ? t(caught.message) // the API's English sentence, translated when the app knows it
+    : t("Can't reach the server. Check your connection and try again.");
 }
 
 /** The most history the API gives in one page. The home screen loads one page. */

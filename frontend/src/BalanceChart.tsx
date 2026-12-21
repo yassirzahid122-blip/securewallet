@@ -3,6 +3,7 @@ import { useId } from "react";
 import type { BalancePoint } from "./ledger";
 import { formatMad } from "./money";
 import { usePrivacy } from "./ui";
+import { locale, t } from "./i18n";
 
 const WIDTH = 320;
 const HEIGHT = 84;
@@ -29,10 +30,16 @@ export function BalanceChart({ points }: { points: BalancePoint[] }) {
 
   const line = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.balance).toFixed(1)}`).join(" ");
   const area = `${line} L${x(points.length - 1).toFixed(1)} ${HEIGHT} L${x(0).toFixed(1)} ${HEIGHT} Z`;
+  const days = String(points.length);
   const label = hidden
-    ? `Balance chart for the last ${points.length} days`
-    : `Balance over the last ${points.length} days, from ${formatMad(first.balance)} to ${formatMad(last.balance)}. ` +
-      `Lowest ${formatMad(low)}, highest ${formatMad(high)}.`;
+    ? t("Balance chart for the last {days} days", { days })
+    : t("Balance over the last {days} days, from {first} to {last}. Lowest {low}, highest {high}.", {
+        days,
+        first: formatMad(first.balance),
+        last: formatMad(last.balance),
+        low: formatMad(low),
+        high: formatMad(high),
+      });
 
   return (
     <figure className="balance-chart">
@@ -47,9 +54,9 @@ export function BalanceChart({ points }: { points: BalancePoint[] }) {
         <path d={line} className="chart-line" vectorEffect="non-scaling-stroke" />
       </svg>
       <figcaption aria-hidden="true">
-        <span>{first.day.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
-        <span>Last {points.length} days</span>
-        <span>Today</span>
+        <span>{first.day.toLocaleDateString(locale(), { day: "numeric", month: "short" })}</span>
+        <span>{t("Last {days} days", { days })}</span>
+        <span>{t("Today")}</span>
       </figcaption>
     </figure>
   );

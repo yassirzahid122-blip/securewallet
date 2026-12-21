@@ -8,12 +8,13 @@ import { formatMad, parseAmount } from "./money";
 import type { PaymentsData } from "./PaymentsPage";
 import { useToast } from "./ui";
 import { useLiveVersion } from "./live";
+import { msg, t } from "./i18n";
 
 const STATUS: Record<MoneyRequest["status"], { label: string; tone: string }> = {
-  pending: { label: "Waiting", tone: "warn" },
-  paid: { label: "Paid", tone: "good" },
-  declined: { label: "Declined", tone: "bad" },
-  cancelled: { label: "Cancelled", tone: "" },
+  pending: { label: msg("Waiting"), tone: "warn" },
+  paid: { label: msg("Paid"), tone: "good" },
+  declined: { label: msg("Declined"), tone: "bad" },
+  cancelled: { label: msg("Cancelled"), tone: "" },
 };
 
 /**
@@ -53,11 +54,11 @@ export function Requests({ api, accounts, payees }: PaymentsData) {
           </p>
         )}
         <section className="panel" aria-labelledby="incoming-heading">
-          <h2 id="incoming-heading">Asked of you</h2>
+          <h2 id="incoming-heading">{t("Asked of you")}</h2>
           {requests === null ? (
-            <p className="muted">Loading…</p>
+            <p className="muted">{t("Loading…")}</p>
           ) : incoming.length === 0 ? (
-            <p className="muted empty-inline">No one is waiting for money from you.</p>
+            <p className="muted empty-inline">{t("No one is waiting for money from you.")}</p>
           ) : (
             <ul className="rows">
               {incoming.map((request) => (
@@ -67,9 +68,9 @@ export function Requests({ api, accounts, payees }: PaymentsData) {
           )}
         </section>
         <section className="panel" aria-labelledby="outgoing-heading">
-          <h2 id="outgoing-heading">You asked</h2>
+          <h2 id="outgoing-heading">{t("You asked")}</h2>
           {requests !== null && outgoing.length === 0 ? (
-            <p className="muted empty-inline">Nothing waiting. Ask someone with the form on this page.</p>
+            <p className="muted empty-inline">{t("Nothing waiting. Ask someone with the form on this page.")}</p>
           ) : (
             <ul className="rows">
               {outgoing.map((request) => (
@@ -80,18 +81,18 @@ export function Requests({ api, accounts, payees }: PaymentsData) {
         </section>
         {closed.length > 0 && (
           <section className="panel" aria-labelledby="closed-heading">
-            <h2 id="closed-heading">Earlier</h2>
+            <h2 id="closed-heading">{t("Earlier")}</h2>
             <ul className="rows">
               {closed.map((request) => (
                 <li key={request.id} className="row">
                   <RequestIcon request={request} />
                   <span className="row-text">
                     <b>{describe(request)}</b>
-                    <span className="muted small">{request.note ?? "No note"}</span>
+                    <span className="muted small">{request.note ?? t("No note")}</span>
                   </span>
                   <span className="row-figure">
                     <Amount centimes={request.amount} />
-                    <span className={`pill ${STATUS[request.status].tone}`}>{STATUS[request.status].label}</span>
+                    <span className={`pill ${STATUS[request.status].tone}`}>{t(STATUS[request.status].label)}</span>
                   </span>
                 </li>
               ))}
@@ -106,8 +107,10 @@ export function Requests({ api, accounts, payees }: PaymentsData) {
 
 function describe(request: MoneyRequest): string {
   return request.direction === "incoming"
-    ? `${request.requester_name ?? "Someone"} asked you`
-    : `You asked ${request.payer_name ?? "someone"}`;
+    ? t("{name} asked you", { name: request.requester_name ?? t("Someone") })
+    : request.payer_name
+      ? t("You asked {name}", { name: request.payer_name })
+      : t("You asked someone");
 }
 
 function RequestIcon({ request }: { request: MoneyRequest }) {
@@ -133,10 +136,14 @@ function IncomingRow({ request, accounts, api, onDone }: RowProps) {
     try {
       if (pay) {
         await api.payRequest(request.id, from);
-        toast(`Paid ${formatMad(request.amount)} to ${request.requester_name ?? "them"}.`);
+        toast(
+        request.requester_name
+          ? t("Paid {amount} to {name}.", { amount: formatMad(request.amount), name: request.requester_name })
+          : t("Paid {amount}.", { amount: formatMad(request.amount) }),
+      );
       } else {
         await api.declineRequest(request.id);
-        toast("Request declined. No money moved.");
+        toast(t("Request declined. No money moved."));
       }
       await onDone();
     } catch (caught) {
@@ -150,18 +157,18 @@ function IncomingRow({ request, accounts, api, onDone }: RowProps) {
       <RequestIcon request={request} />
       <span className="row-text">
         <b>{describe(request)}</b>
-        <span className="muted small">{request.note ?? "No note"}</span>
+        <span className="muted small">{request.note ?? t("No note")}</span>
       </span>
       <span className="row-figure">
         <Amount centimes={request.amount} />
       </span>
       <div className="row-controls">
         <label>
-          <span className="sr-only">Pay from</span>
+          <span className="sr-only">{t("Pay from")}</span>
           <select value={from} onChange={(e) => setFrom(Number(e.target.value))}>
             {choices.map((account) => (
               <option key={account.id} value={account.id}>
-                From {accountName(account)} ({formatMad(account.balance)})
+                {t("From {account} ({balance})", { account: accountName(account), balance: formatMad(account.balance) })}
               </option>
             ))}
           </select>
@@ -170,7 +177,7 @@ function IncomingRow({ request, accounts, api, onDone }: RowProps) {
           Pay {formatMad(request.amount)}
         </button>
         <button type="button" className="quiet small-button" disabled={busy} onClick={() => void act(false)}>
-          Decline
+          {t("Decline")}
         </button>
       </div>
       {error && (
@@ -190,7 +197,7 @@ function OutgoingRow({ request, accounts, api, onDone }: RowProps) {
   async function cancel() {
     try {
       await api.cancelRequest(request.id);
-      toast("Request cancelled.");
+      toast(t("Request cancelled."));
       await onDone();
     } catch (caught) {
       setError(problem(caught));
@@ -203,14 +210,18 @@ function OutgoingRow({ request, accounts, api, onDone }: RowProps) {
       <span className="row-text">
         <b>{describe(request)}</b>
         <span className="muted small">
-          {request.note ? `${request.note}, into ` : "Into "}
-          {into ? accountName(into) : `account ${accountNumber(request.to_wallet_id)}`}
+          {(() => {
+            const account = into ? accountName(into) : t("account {number}", { number: accountNumber(request.to_wallet_id) });
+            return request.note
+              ? t("{note}, into {account}", { note: request.note, account })
+              : t("Into {account}", { account });
+          })()}
         </span>
       </span>
       <span className="row-figure">
         <Amount centimes={request.amount} />
         <button type="button" className="link" onClick={() => void cancel()}>
-          Cancel
+          {t("Cancel")}
         </button>
       </span>
       {error && (
@@ -237,12 +248,17 @@ function AskForm({ api, accounts, payees, onDone }: AskProps) {
     event.preventDefault();
     const amount = parseAmount(amountText);
     const payerId = Number(payer);
-    if (!Number.isInteger(payerId) || payerId <= 0) return setError("Enter their account number, digits only.");
+    if (!Number.isInteger(payerId) || payerId <= 0) return setError(t("Enter their account number, digits only."));
     if (!amount.ok) return setError(amount.error);
     setBusy(true);
     try {
       const made = await api.askForMoney(into, payerId, amount.centimes, note);
-      toast(`Asked ${made.payer_name ?? `account ${accountNumber(payerId)}`} for ${formatMad(made.amount)}.`);
+      toast(
+        t("Asked {name} for {amount}.", {
+          name: made.payer_name ?? t("account {number}", { number: accountNumber(payerId) }),
+          amount: formatMad(made.amount),
+        }),
+      );
       setPayer("");
       setAmountText("");
       setNote("");
@@ -258,10 +274,10 @@ function AskForm({ api, accounts, payees, onDone }: AskProps) {
   return (
     <section className="side-card form-card" aria-labelledby="ask-heading">
       <div>
-        <h2 id="ask-heading">Ask for money</h2>
+        <h2 id="ask-heading">{t("Ask for money")}</h2>
         <form className="panel-form" onSubmit={ask} noValidate>
           <label>
-            Into
+            {t("Into")}
             <select value={into} onChange={(e) => setInto(Number(e.target.value))}>
               {accounts.map((account) => (
                 <option key={account.id} value={account.id}>
@@ -271,7 +287,7 @@ function AskForm({ api, accounts, payees, onDone }: AskProps) {
             </select>
           </label>
           <label>
-            Their account number
+            {t("Their account number")}
             <input inputMode="numeric" list="payee-numbers" value={payer} onChange={(e) => setPayer(e.target.value.trim())} />
           </label>
           <datalist id="payee-numbers">
@@ -282,12 +298,12 @@ function AskForm({ api, accounts, payees, onDone }: AskProps) {
             ))}
           </datalist>
           <label>
-            Amount in MAD
+            {t("Amount in MAD")}
             <input inputMode="decimal" value={amountText} onChange={(e) => setAmountText(e.target.value)} />
           </label>
           <label>
-            Note <span className="optional">(they'll see it)</span>
-            <input maxLength={140} placeholder="Dinner on Friday" value={note} onChange={(e) => setNote(e.target.value)} />
+            {t("Note")} <span className="optional">{t("(they'll see it)")}</span>
+            <input maxLength={140} placeholder={t("Dinner on Friday")} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           {error && (
             <p className="error" role="alert">
@@ -295,7 +311,7 @@ function AskForm({ api, accounts, payees, onDone }: AskProps) {
             </p>
           )}
           <button type="submit" className="primary" disabled={busy || accounts.length === 0}>
-            {busy ? "Sending the request…" : "Send request"}
+            {busy ? t("Sending the request…") : t("Send request")}
           </button>
         </form>
       </div>

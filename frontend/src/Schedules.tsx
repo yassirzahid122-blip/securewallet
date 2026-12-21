@@ -8,28 +8,29 @@ import { Icon } from "./Icon";
 import { formatMad, parseAmount } from "./money";
 import { type PaymentsData, whoIs } from "./PaymentsPage";
 import { useToast } from "./ui";
+import { msg, t } from "./i18n";
 
 const FREQUENCIES: { id: Frequency; label: string }[] = [
-  { id: "once", label: "Once" },
-  { id: "weekly", label: "Weekly" },
-  { id: "monthly", label: "Monthly" },
+  { id: "once", label: msg("Once") },
+  { id: "weekly", label: msg("Weekly") },
+  { id: "monthly", label: msg("Monthly") },
 ];
 
 /** Why a scheduled payment didn't go through, in the words the person needs. */
 const FAILURES: Record<string, string> = {
-  insufficient_funds: "there wasn't enough money in the account",
-  daily_limit_exceeded: "it would have passed the account's daily limit",
-  recipient_not_found: "the other account no longer exists",
-  currency_mismatch: "the accounts use different currencies",
-  wallet_frozen: "one of the accounts was frozen",
-  wallet_not_found: "the account was closed",
+  insufficient_funds: msg("there wasn't enough money in the account"),
+  daily_limit_exceeded: msg("it would have passed the account's daily limit"),
+  recipient_not_found: msg("the other account no longer exists"),
+  currency_mismatch: msg("the accounts use different currencies"),
+  wallet_frozen: msg("one of the accounts was frozen"),
+  wallet_not_found: msg("the account was closed"),
 };
 
 export function repeatLabel(schedule: Pick<Schedule, "frequency" | "next_run_on">): string {
-  if (schedule.frequency === "once") return "Once";
-  if (!schedule.next_run_on) return schedule.frequency === "weekly" ? "Every week" : "Every month";
-  if (schedule.frequency === "weekly") return `Every ${weekdayLabel(schedule.next_run_on)}`;
-  return "Every month";
+  if (schedule.frequency === "once") return t("Once");
+  if (!schedule.next_run_on) return schedule.frequency === "weekly" ? t("Every week") : t("Every month");
+  if (schedule.frequency === "weekly") return t("Every {weekday}", { weekday: weekdayLabel(schedule.next_run_on) });
+  return t("Every month");
 }
 
 /**
@@ -58,7 +59,7 @@ export function Schedules({ api, accounts, payees }: PaymentsData) {
   async function cancel(schedule: Schedule) {
     try {
       await api.cancelSchedule(schedule.id);
-      toast(`Cancelled. Nothing more will be paid to ${whoIs(schedule.to_wallet_id, accounts, payees)}.`);
+      toast(t("Cancelled. Nothing more will be paid to {name}.", { name: whoIs(schedule.to_wallet_id, accounts, payees) }));
       await load();
     } catch (caught) {
       setError(problem(caught));
@@ -78,13 +79,13 @@ export function Schedules({ api, accounts, payees }: PaymentsData) {
         )}
         <section className="panel" aria-labelledby="scheduled-heading">
           <div className="section-head">
-            <h2 id="scheduled-heading">Coming up</h2>
-            <span className="muted small">Paid early in the day, UTC</span>
+            <h2 id="scheduled-heading">{t("Coming up")}</h2>
+            <span className="muted small">{t("Paid early in the day, UTC")}</span>
           </div>
           {schedules === null ? (
-            <p className="muted">Loading…</p>
+            <p className="muted">{t("Loading…")}</p>
           ) : active.length === 0 ? (
-            <p className="muted empty-inline">Nothing scheduled. Rent, savings or a bill: set it once here.</p>
+            <p className="muted empty-inline">{t("Nothing scheduled. Rent, savings or a bill: set it once here.")}</p>
           ) : (
             <ul className="rows">
               {active.map((schedule) => {
@@ -95,22 +96,27 @@ export function Schedules({ api, accounts, payees }: PaymentsData) {
                       <Icon name="calendar" size={18} />
                     </span>
                     <span className="row-text">
-                      <b>To {whoIs(schedule.to_wallet_id, accounts, payees)}</b>
+                      <b>{t("To {name}", { name: whoIs(schedule.to_wallet_id, accounts, payees) })}</b>
                       <span className="muted small">
-                        {repeatLabel(schedule)}, next on {dayLabel(schedule.next_run_on ?? "")}
+                        {t("{repeat}, next on {date}", {
+                          repeat: repeatLabel(schedule),
+                          date: dayLabel(schedule.next_run_on ?? ""),
+                        })}
                         {schedule.note ? `. ${schedule.note}` : ""}
                       </span>
                       {failed && (
                         <span className="row-warning">
-                          The payment on {dayLabel(failed.run_on)} didn't go through:{" "}
-                          {FAILURES[failed.error ?? ""] ?? "it was refused"}.
+                          {t("The payment on {date} didn't go through: {reason}.", {
+                            date: dayLabel(failed.run_on),
+                            reason: t(FAILURES[failed.error ?? ""] ?? msg("it was refused")),
+                          })}
                         </span>
                       )}
                     </span>
                     <span className="row-figure">
                       <Amount centimes={schedule.amount} />
                       <button type="button" className="link" onClick={() => void cancel(schedule)}>
-                        Cancel
+                        {t("Cancel")}
                       </button>
                     </span>
                   </li>
@@ -121,7 +127,7 @@ export function Schedules({ api, accounts, payees }: PaymentsData) {
         </section>
         {ended.length > 0 && (
           <section className="panel" aria-labelledby="ended-heading">
-            <h2 id="ended-heading">Finished and cancelled</h2>
+            <h2 id="ended-heading">{t("Finished and cancelled")}</h2>
             <ul className="rows">
               {ended.map((schedule) => (
                 <li key={schedule.id} className="row">
@@ -136,7 +142,7 @@ export function Schedules({ api, accounts, payees }: PaymentsData) {
                   </span>
                   <span className="row-figure">
                     <Amount centimes={schedule.amount} />
-                    <span className="pill">{schedule.status === "completed" ? "Done" : "Cancelled"}</span>
+                    <span className="pill">{schedule.status === "completed" ? t("Done") : t("Cancelled")}</span>
                   </span>
                 </li>
               ))}
@@ -167,13 +173,19 @@ function ScheduleForm({ api, accounts, payees, onDone }: FormProps) {
     event.preventDefault();
     const amount = parseAmount(amountText);
     const toId = Number(to);
-    if (!Number.isInteger(toId) || toId <= 0) return setError("Choose who to pay, or enter an account number.");
+    if (!Number.isInteger(toId) || toId <= 0) return setError(t("Choose who to pay, or enter an account number."));
     if (!amount.ok) return setError(amount.error);
-    if (!start || start < todayUtc()) return setError("Choose today or a later date.");
+    if (!start || start < todayUtc()) return setError(t("Choose today or a later date."));
     setBusy(true);
     try {
       const made = await api.schedule(from, toId, amount.centimes, frequency, start, note);
-      toast(`${formatMad(made.amount)} to ${whoIs(toId, accounts, payees)}, first on ${dayLabel(start)}.`);
+      toast(
+        t("{amount} to {name}, first on {date}.", {
+          amount: formatMad(made.amount),
+          name: whoIs(toId, accounts, payees),
+          date: dayLabel(start),
+        }),
+      );
       setTo("");
       setAmountText("");
       setNote("");
@@ -191,10 +203,10 @@ function ScheduleForm({ api, accounts, payees, onDone }: FormProps) {
   return (
     <section className="side-card form-card" aria-labelledby="new-schedule-heading">
       <div>
-        <h2 id="new-schedule-heading">Schedule a transfer</h2>
+        <h2 id="new-schedule-heading">{t("Schedule a transfer")}</h2>
         <form className="panel-form" onSubmit={submit} noValidate>
           <label>
-            From
+            {t("From")}
             <select value={from} onChange={(e) => setFrom(Number(e.target.value))}>
               {active.map((account) => (
                 <option key={account.id} value={account.id}>
@@ -204,11 +216,11 @@ function ScheduleForm({ api, accounts, payees, onDone }: FormProps) {
             </select>
           </label>
           <label>
-            To
+            {t("To")}
             <select value={to} onChange={(e) => setTo(e.target.value)}>
-              <option value="">Choose…</option>
+              <option value="">{t("Choose…")}</option>
               {others.length > 0 && (
-                <optgroup label="Your accounts">
+                <optgroup label={t("Your accounts")}>
                   {others.map((account) => (
                     <option key={account.id} value={account.id}>
                       {accountName(account)} ({accountNumber(account.id)})
@@ -217,7 +229,7 @@ function ScheduleForm({ api, accounts, payees, onDone }: FormProps) {
                 </optgroup>
               )}
               {payees.length > 0 && (
-                <optgroup label="Payees">
+                <optgroup label={t("Payees")}>
                   {payees.map((payee) => (
                     <option key={payee.id} value={payee.wallet_id}>
                       {payee.nickname} ({accountNumber(payee.wallet_id)})
@@ -228,32 +240,32 @@ function ScheduleForm({ api, accounts, payees, onDone }: FormProps) {
             </select>
           </label>
           {payees.length === 0 && (
-            <p className="muted small">To pay someone else on a schedule, save them as a payee first.</p>
+            <p className="muted small">{t("To pay someone else on a schedule, save them as a payee first.")}</p>
           )}
           <label>
-            Amount in MAD
+            {t("Amount in MAD")}
             <input inputMode="decimal" value={amountText} onChange={(e) => setAmountText(e.target.value)} />
           </label>
           <fieldset className="plain">
-            <legend>How often</legend>
-            <div className="segmented wide" role="group" aria-label="How often">
+            <legend>{t("How often")}</legend>
+            <div className="segmented wide" role="group" aria-label={t("How often")}>
               {FREQUENCIES.map((item) => (
                 <button key={item.id} type="button" aria-pressed={frequency === item.id} onClick={() => setFrequency(item.id)}>
-                  {item.label}
+                  {t(item.label)}
                 </button>
               ))}
             </div>
           </fieldset>
           <label>
-            {frequency === "once" ? "On" : "Starting on"}
+            {frequency === "once" ? t("On") : t("Starting on")}
             <input type="date" min={todayUtc()} value={start} onChange={(e) => setStart(e.target.value)} />
           </label>
           {frequency === "monthly" && Number(start.slice(8)) > 28 && (
-            <p className="muted small">In shorter months it's paid on the last day.</p>
+            <p className="muted small">{t("In shorter months it's paid on the last day.")}</p>
           )}
           <label>
-            Note <span className="optional">(optional)</span>
-            <input maxLength={140} placeholder="Rent" value={note} onChange={(e) => setNote(e.target.value)} />
+            {t("Note")} <span className="optional">{t("(optional)")}</span>
+            <input maxLength={140} placeholder={t("Rent")} value={note} onChange={(e) => setNote(e.target.value)} />
           </label>
           {error && (
             <p className="error" role="alert">
@@ -261,7 +273,7 @@ function ScheduleForm({ api, accounts, payees, onDone }: FormProps) {
             </p>
           )}
           <button type="submit" className="primary" disabled={busy || active.length === 0}>
-            {busy ? "Scheduling…" : "Schedule it"}
+            {busy ? t("Scheduling…") : t("Schedule it")}
           </button>
         </form>
       </div>

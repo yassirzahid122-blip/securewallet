@@ -3,6 +3,7 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { adminError } from "./AdminPage";
 import { type Api, type Conversation, type Message } from "./api";
 import { useToast } from "./ui";
+import { joinList, locale, t } from "./i18n";
 
 /** Customers' messages to the bank. Those waiting for an answer come first. */
 export function AdminInbox({ api }: { api: Api }) {
@@ -33,11 +34,11 @@ export function AdminInbox({ api }: { api: Api }) {
           {error}
         </p>
       )}
-      {conversations === null && <p className="muted">Loading messages…</p>}
-      {conversations?.length === 0 && !error && <p className="muted">No customer has written yet.</p>}
+      {conversations === null && <p className="muted">{t("Loading messages…")}</p>}
+      {conversations?.length === 0 && !error && <p className="muted">{t("No customer has written yet.")}</p>}
       {conversations && conversations.length > 0 && (
         <div className="inbox-columns">
-          <ul className="inbox-list" aria-label="Conversations">
+          <ul className="inbox-list" aria-label={t("Conversations")}>
             {conversations.map((conversation) => (
               <li key={conversation.customer_id}>
                 <button
@@ -46,17 +47,19 @@ export function AdminInbox({ api }: { api: Api }) {
                   aria-current={conversation.customer_id === openId ? "true" : undefined}
                   onClick={() => setOpenId(conversation.customer_id)}
                 >
-                  <b>{conversation.customer_email}</b>
+                  <b><bdi>{conversation.customer_email}</bdi></b>
                   <span className="muted small">
-                    {conversation.last_from_bank ? "Answered" : "Waiting for an answer"},{" "}
-                    {new Date(conversation.last_at).toLocaleString("en-GB", {
+                    {joinList([
+                      conversation.last_from_bank ? t("Answered") : t("Waiting for an answer"),
+                      new Date(conversation.last_at).toLocaleString(locale(), {
                       day: "numeric",
                       month: "short",
                       hour: "2-digit",
                       minute: "2-digit",
-                    })}
+                      }),
+                    ])}
                   </span>
-                  {!conversation.last_from_bank && <span className="unread-dot" aria-label="Needs an answer" />}
+                  {!conversation.last_from_bank && <span className="unread-dot" aria-label={t("Needs an answer")} />}
                 </button>
               </li>
             ))}
@@ -64,7 +67,7 @@ export function AdminInbox({ api }: { api: Api }) {
           {open ? (
             <Thread key={open.customer_id} api={api} conversation={open} onAnswered={load} />
           ) : (
-            <p className="muted">Choose a conversation to read it and answer.</p>
+            <p className="muted">{t("Choose a conversation to read it and answer.")}</p>
           )}
         </div>
       )}
@@ -96,7 +99,7 @@ function Thread({ api, conversation, onAnswered }: ThreadProps) {
       const sent = await api.answer(conversation.customer_id, text.trim());
       setMessages((current) => [...(current ?? []), sent]);
       setText("");
-      toast(`Answer sent to ${conversation.customer_email}.`);
+      toast(t("Answer sent to {email}.", { email: conversation.customer_email }));
       await onAnswered();
     } catch (caught) {
       setError(adminError(caught));
@@ -106,14 +109,14 @@ function Thread({ api, conversation, onAnswered }: ThreadProps) {
   }
 
   return (
-    <section className="chat" aria-label={`Conversation with ${conversation.customer_email}`}>
+    <section className="chat" aria-label={t("Conversation with {email}", { email: conversation.customer_email })}>
       <div className="chat-log">
         {messages?.map((message) => (
           <div key={message.id} className={`bubble-row ${message.from_bank ? "you" : "help"}`}>
             <div className="bubble">
-              <span className="sr-only">{message.from_bank ? "The bank: " : "Customer: "}</span>
+              <span className="sr-only">{message.from_bank ? t("The bank: ") : t("Customer: ")}</span>
               <p>{message.body}</p>
-              <span className="bubble-time">{new Date(message.created_at).toLocaleString("en-GB")}</span>
+              <span className="bubble-time">{new Date(message.created_at).toLocaleString(locale())}</span>
             </div>
           </div>
         ))}
@@ -125,18 +128,18 @@ function Thread({ api, conversation, onAnswered }: ThreadProps) {
       )}
       <form className="composer" onSubmit={answer}>
         <label className="sr-only" htmlFor="answer-text">
-          Answer
+          {t("Answer")}
         </label>
         <textarea
           id="answer-text"
           rows={2}
           maxLength={1000}
-          placeholder="Answer for the bank…"
+          placeholder={t("Answer for the bank…")}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         <button type="submit" className="primary" disabled={busy || !text.trim()}>
-          Send
+          {t("Send")}
         </button>
       </form>
     </section>

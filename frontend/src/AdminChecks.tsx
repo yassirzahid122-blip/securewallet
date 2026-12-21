@@ -6,6 +6,7 @@ import { Amount } from "./Amount";
 import { type AdminCheck, type Api, type CheckStatus } from "./api";
 import { CheckPhotos } from "./DepositPage";
 import { useToast } from "./ui";
+import { locale, t } from "./i18n";
 
 /** Checks customers deposited: look at both photos, then approve (credits it) or reject. */
 export function AdminChecks({ api }: { api: Api }) {
@@ -30,13 +31,12 @@ export function AdminChecks({ api }: { api: Api }) {
   return (
     <section className="admin">
       <p className="muted">
-        A check adds nothing to the balance until you approve it. Compare the amount with the photo before you do:
-        approving credits the account at once, and only once.
+        {t("A check adds nothing to the balance until you approve it. Compare the amount with the photo before you do: approving credits the account at once, and only once.")}
       </p>
-      <div className="segmented" role="group" aria-label="Which checks">
+      <div className="segmented" role="group" aria-label={t("Which checks")}>
         {(["pending", "approved", "rejected"] as const).map((value) => (
           <button key={value} type="button" aria-pressed={status === value} onClick={() => setStatus(value)}>
-            {value === "pending" ? "To review" : value === "approved" ? "Approved" : "Rejected"}
+            {value === "pending" ? t("To review") : value === "approved" ? t("Approved") : t("Rejected")}
           </button>
         ))}
       </div>
@@ -45,9 +45,9 @@ export function AdminChecks({ api }: { api: Api }) {
           {error}
         </p>
       )}
-      {checks === null && <p className="muted">Loading checks…</p>}
+      {checks === null && <p className="muted">{t("Loading checks…")}</p>}
       {checks?.length === 0 && !error && (
-        <p className="muted">{status === "pending" ? "No checks waiting." : "None yet."}</p>
+        <p className="muted">{status === "pending" ? t("No checks waiting.") : t("None yet.")}</p>
       )}
       <ul className="review-list">
         {checks?.map((check) => (
@@ -92,7 +92,7 @@ function ReviewCard({ api, check, onDone, onError }: CardProps) {
   function reject(event: FormEvent) {
     event.preventDefault();
     if (!reason.trim()) return;
-    void decide(() => api.rejectCheck(check.id, reason.trim()), `Check #${check.id} rejected.`);
+    void decide(() => api.rejectCheck(check.id, reason.trim()), t("Check #{id} rejected.", { id: String(check.id) }));
   }
 
   return (
@@ -103,10 +103,14 @@ function ReviewCard({ api, check, onDone, onError }: CardProps) {
             <Amount centimes={check.amount} /> MAD
           </p>
           <p className="muted small">
-            {check.user_email}, account {accountNumber(check.wallet_id)}, check #{check.id}, deposited{" "}
-            {new Date(check.created_at).toLocaleString("en-GB")}
+            {t("{email}, account {number}, check #{id}, deposited {date}", {
+              email: check.user_email,
+              number: accountNumber(check.wallet_id),
+              id: String(check.id),
+              date: new Date(check.created_at).toLocaleString(locale()),
+            })}
           </p>
-          {check.rejection_reason && <p className="small">Reason: {check.rejection_reason}</p>}
+          {check.rejection_reason && <p className="small">{t("Reason: {reason}", { reason: check.rejection_reason })}</p>}
         </div>
         {check.status === "pending" && !rejecting && (
           <div className="actions">
@@ -114,12 +118,12 @@ function ReviewCard({ api, check, onDone, onError }: CardProps) {
               type="button"
               className="primary"
               disabled={busy}
-              onClick={() => void decide(() => api.approveCheck(check.id), `Check #${check.id} approved and credited.`)}
+              onClick={() => void decide(() => api.approveCheck(check.id), t("Check #{id} approved and credited.", { id: String(check.id) }))}
             >
-              Approve and credit
+              {t("Approve and credit")}
             </button>
             <button type="button" className="danger" disabled={busy} onClick={() => setRejecting(true)}>
-              Reject
+              {t("Reject")}
             </button>
           </div>
         )}
@@ -127,25 +131,25 @@ function ReviewCard({ api, check, onDone, onError }: CardProps) {
       {rejecting && (
         <form className="reject-form" onSubmit={reject}>
           <label>
-            Reason the customer will see
+            {t("Reason the customer will see")}
             <input
               maxLength={200}
-              placeholder="The photo is blurry, the amount doesn't match…"
+              placeholder={t("The photo is blurry, the amount doesn't match…")}
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
           </label>
           <div className="form-actions">
             <button type="submit" className="danger" disabled={busy || !reason.trim()}>
-              Reject check
+              {t("Reject check")}
             </button>
             <button type="button" className="quiet" onClick={() => setRejecting(false)}>
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </form>
       )}
-      {photos === null ? <p className="muted small">Loading the photos…</p> : <CheckPhotos photos={photos} />}
+      {photos === null ? <p className="muted small">{t("Loading the photos…")}</p> : <CheckPhotos photos={photos} />}
     </li>
   );
 }

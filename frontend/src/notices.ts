@@ -1,25 +1,26 @@
 import type { Go, View } from "./App";
 import type { Notice } from "./api";
+import { t } from "./i18n";
 import { formatMad } from "./money";
 
-const someone = (name: string | null | undefined) => name ?? "Someone";
+const someone = (name: string | null | undefined) => name ?? t("Someone");
 const money = (notice: Notice) => formatMad(notice.amount ?? 0);
 
 /** What a notice says, in a short sentence. */
 export function noticeText(notice: Notice): string {
   switch (notice.kind) {
     case "money_received":
-      return `${someone(notice.name)} sent you ${money(notice)}`;
+      return t("{name} sent you {amount}", { name: someone(notice.name), amount: money(notice) });
     case "request_received":
-      return `${someone(notice.name)} asked you for ${money(notice)}`;
+      return t("{name} asked you for {amount}", { name: someone(notice.name), amount: money(notice) });
     case "request_paid":
-      return `${someone(notice.name)} paid your request for ${money(notice)}`;
+      return t("{name} paid your request for {amount}", { name: someone(notice.name), amount: money(notice) });
     case "check_approved":
-      return `Your check for ${money(notice)} was approved`;
+      return t("Your check for {amount} was approved", { amount: money(notice) });
     case "check_rejected":
-      return `Your check for ${money(notice)} wasn't accepted`;
+      return t("Your check for {amount} wasn't accepted", { amount: money(notice) });
     case "message_answered":
-      return "The bank answered your message";
+      return t("The bank answered your message");
   }
 }
 

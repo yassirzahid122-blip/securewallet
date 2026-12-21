@@ -43,7 +43,12 @@ const paths = {
   clock: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM12 7.5V12l3 2",
   chevron: "m9 5 7 7-7 7",
   mail: "M3.5 6h17v12h-17zM3.5 6.5 12 13l8.5-6.5",
+  globe: "M12 3.5a8.5 8.5 0 1 0 0 17 8.5 8.5 0 0 0 0-17ZM3.5 12h17M12 3.5c2.3 2.3 3.4 5.2 3.4 8.5s-1.1 6.2-3.4 8.5c-2.3-2.3-3.4-5.2-3.4-8.5s1.1-6.2 3.4-8.5Z",
 } as const;
+
+// Icons that point along the reading direction. In Arabic, read right to left, "back"
+// points right, so these are mirrored (styles.css: [dir="rtl"] .flip-rtl).
+const FLIPS: ReadonlySet<string> = new Set(["back", "chevron", "send"]);
 
 export type IconName = keyof typeof paths;
 
@@ -51,7 +56,7 @@ export type IconName = keyof typeof paths;
 export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   return (
     <svg
-      className="icon"
+      className={FLIPS.has(name) ? "icon flip-rtl" : "icon"}
       width={size}
       height={size}
       viewBox="0 0 24 24"

@@ -4,6 +4,7 @@ import { accountNumber, BANK_NAME } from "./accounts";
 import { Amount } from "./Amount";
 import { Icon } from "./Icon";
 import { counterpartyLabel, type LedgerRow, reference } from "./ledger";
+import { locale, t } from "./i18n";
 
 type Props = { row: LedgerRow; walletId: number; own?: ReadonlyMap<number, string>; onClose: () => void };
 
@@ -44,10 +45,11 @@ export function TransactionPanel({ row, walletId, own, onClose }: Props) {
   const when = new Date(row.created_at);
   const incoming = row.amount > 0;
   const card = row.kind === "card_payment";
-  const kind = row.kind === "deposit" ? "Deposit" : card ? "Card payment" : incoming ? "Money received" : "Money sent";
-  const mine = `Your account ${accountNumber(walletId)}`;
+  const kind =
+    row.kind === "deposit" ? t("Deposit") : card ? t("Card payment") : incoming ? t("Money received") : t("Money sent");
+  const mine = t("Your account {number}", { number: accountNumber(walletId) });
   const from = row.kind === "deposit" ? BANK_NAME : incoming ? who(row, own) : mine;
-  const to = incoming ? mine : card ? (row.note ?? "A shop") : who(row, own);
+  const to = incoming ? mine : card ? (row.note ?? t("A shop")) : who(row, own);
 
   return (
     <div className="drawer-backdrop" onClick={onClose}>
@@ -61,7 +63,7 @@ export function TransactionPanel({ row, walletId, own, onClose }: Props) {
         onKeyDown={keepFocusInside}
       >
         <div className="drawer-head">
-          <button type="button" className="icon-button" onClick={onClose} aria-label="Close details">
+          <button type="button" className="icon-button" onClick={onClose} aria-label={t("Close details")}>
             <Icon name="close" />
           </button>
         </div>
@@ -76,58 +78,59 @@ export function TransactionPanel({ row, walletId, own, onClose }: Props) {
             <Amount centimes={row.amount} signed />
           </p>
           <p className="receipt-status">
-            <Icon name="check" size={16} /> Completed
+            <Icon name="check" size={16} /> {t("Completed")}
           </p>
 
           <dl className="receipt-lines">
             <div>
-              <dt>Type</dt>
+              <dt>{t("Type")}</dt>
               <dd>{kind}</dd>
             </div>
             <div>
-              <dt>Date</dt>
+              <dt>{t("Date")}</dt>
               <dd>
-                {when.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+                {when.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
               </dd>
             </div>
             <div>
-              <dt>Time</dt>
-              <dd>{when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}</dd>
+              <dt>{t("Time")}</dt>
+              <dd>{when.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })}</dd>
             </div>
             <div>
-              <dt>From</dt>
+              <dt>{t("From")}</dt>
               <dd>{from}</dd>
             </div>
             <div>
-              <dt>To</dt>
+              <dt>{t("To")}</dt>
               <dd>{to}</dd>
             </div>
             {row.note && (
               <div>
-                <dt>Note</dt>
+                <dt>{t("Note")}</dt>
                 <dd>{row.note}</dd>
               </div>
             )}
             <div>
-              <dt>Balance after</dt>
+              <dt>{t("Balance after")}</dt>
               <dd>
                 <Amount centimes={row.balanceAfter} />
               </dd>
             </div>
             <div>
-              <dt>Reference</dt>
+              <dt>{t("Reference")}</dt>
               <dd className="mono">{reference(row.transfer_id)}</dd>
             </div>
           </dl>
           <p className="receipt-foot">
-            Recorded in a double-entry ledger: this movement is one of two entries that sum to zero, and it can never be
-            edited or deleted.
+            {t(
+              "Recorded in a double-entry ledger: this movement is one of two entries that sum to zero, and it can never be edited or deleted.",
+            )}
           </p>
         </div>
 
         <div className="drawer-actions">
           <button type="button" className="primary" onClick={() => window.print()}>
-            <Icon name="receipt" size={18} /> Download receipt
+            <Icon name="receipt" size={18} /> {t("Download receipt")}
           </button>
         </div>
       </div>
@@ -138,6 +141,9 @@ export function TransactionPanel({ row, walletId, own, onClose }: Props) {
 function who(row: LedgerRow, own?: ReadonlyMap<number, string>): string {
   const id = row.counterparty_wallet_id ?? 0;
   const ownName = own?.get(id);
-  if (ownName) return `${ownName}, your account ${accountNumber(id)}`;
-  return row.counterparty_name ? `${row.counterparty_name}, account ${accountNumber(id)}` : `Account ${accountNumber(id)}`;
+  const number = accountNumber(id);
+  if (ownName) return t("{name}, your account {number}", { name: ownName, number });
+  return row.counterparty_name
+    ? t("{name}, account {number}", { name: row.counterparty_name, number })
+    : t("Account {number}", { number });
 }

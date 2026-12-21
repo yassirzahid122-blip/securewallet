@@ -4,6 +4,8 @@
 // too. Otherwise, a little after midnight in Casablanca, the two could disagree about
 // whether a start date is in the past.
 
+import { locale } from "./i18n";
+
 /** Today in UTC, "2026-12-21". */
 export function todayUtc(now = new Date()): string {
   return now.toISOString().slice(0, 10);
@@ -24,7 +26,7 @@ export function shiftMonth(month: string, by: number): string {
 
 /** "2026-12" as "December 2026". */
 export function monthLabel(month: string): string {
-  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(locale(), {
     month: "long",
     year: "numeric",
     timeZone: "UTC",
@@ -33,7 +35,7 @@ export function monthLabel(month: string): string {
 
 /** "2027-01-05" as "5 January 2027". */
 export function dayLabel(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(locale(), {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -43,7 +45,7 @@ export function dayLabel(day: string): string {
 
 /** "2027-01-04" as "Monday". */
 export function weekdayLabel(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(locale(), { weekday: "long", timeZone: "UTC" });
 }
 
 /** Whole months from `from` to `to` (both "YYYY-MM-DD"), at least 1. */

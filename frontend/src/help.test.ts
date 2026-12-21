@@ -10,6 +10,13 @@ describe("findTopic", () => {
     ["when will my check clear?", "deposit-wait"],
     ["Why was my check REJECTED", "deposit-rejected"],
     ["I want to talk to a human", "contact"],
+    ["Comment déposer un cheque ?", "deposit-how"],
+    ["Pourquoi mon compte est gelé", "frozen"],
+    ["Y a-t-il des frais ?", "fees"],
+    ["كيف أودع شيكا؟", "deposit-how"],
+    ["هل توجد رسوم؟", "fees"],
+    ["لماذا حسابي مجمد", "frozen"],
+    ["أريد كشف الحساب", "statement"],
     ["there's a payment I don't recognise", "fraud"],
     ["Are there fees?", "fees"],
   ])("answers %j with %s", (question, id) => {

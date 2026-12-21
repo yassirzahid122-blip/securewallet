@@ -1,3 +1,4 @@
+import { locale, t } from "./i18n";
 import type { HistoryItem } from "./api";
 
 export type LedgerRow = HistoryItem & { balanceAfter: number };
@@ -28,10 +29,10 @@ export function groupByDay(rows: LedgerRow[], now: Date = new Date()): DayGroup[
     const key = dayKey(when);
     const label =
       key === today
-        ? "Today"
+        ? t("Today")
         : key === yesterday
-          ? "Yesterday"
-          : when.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+          ? t("Yesterday")
+          : when.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long" });
     const last = groups.at(-1);
     if (last?.label === label) last.rows.push(row);
     else groups.push({ label, rows: [row] });
@@ -64,11 +65,11 @@ function dayKey(date: Date): string {
  * names, so money moved to savings reads "To Trip to Japan", not "To Ali A.".
  */
 export function counterpartyLabel(item: HistoryItem, own?: ReadonlyMap<number, string>): string {
-  if (item.kind === "deposit") return item.note?.startsWith("Mobile check deposit") ? "Check deposit" : "Money added";
-  if (item.kind === "card_payment") return item.note ? `Card, ${item.note}` : "Card payment";
+  if (item.kind === "deposit") return item.note?.startsWith("Mobile check deposit") ? t("Check deposit") : t("Money added");
+  if (item.kind === "card_payment") return item.note ? t("Card, {shop}", { shop: item.note }) : t("Card payment");
   const mine = item.counterparty_wallet_id === null ? undefined : own?.get(item.counterparty_wallet_id);
-  const who = mine ?? item.counterparty_name ?? `account ${item.counterparty_wallet_id}`;
-  return item.kind === "transfer_in" ? `From ${who}` : `To ${who}`;
+  const who = mine ?? item.counterparty_name ?? t("account {number}", { number: String(item.counterparty_wallet_id) });
+  return item.kind === "transfer_in" ? t("From {name}", { name: who }) : t("To {name}", { name: who });
 }
 
 export type BalancePoint = { day: Date; balance: number };
@@ -123,12 +124,12 @@ export function filterRows<T extends HistoryItem>(rows: T[], filter: Filter, now
  * Amounts are written from integer centimes, never through a float.
  */
 export function toCsv(rows: LedgerRow[]): string {
-  const header = ["Date", "Time", "Description", "Note", "Amount (MAD)", "Balance after (MAD)", "Reference"];
+  const header = [t("Date"), t("Time"), t("Description"), t("Note"), t("Amount (MAD)"), t("Balance after (MAD)"), t("Reference")];
   const lines = rows.map((row) => {
     const when = new Date(row.created_at);
     return [
       textCell(when.toLocaleDateString("en-CA")), // 2026-12-18: sorts correctly as text
-      textCell(when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })),
+      textCell(when.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" })),
       textCell(counterpartyLabel(row)),
       textCell(row.note ?? ""),
       // Amounts are made here from integers, so they're safe as they are, and must stay

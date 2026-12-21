@@ -21,14 +21,15 @@ import {
 import { TransactionPanel } from "./TransactionPanel";
 import { usePrivacy, useToast } from "./ui";
 import { useLiveVersion } from "./live";
+import { locale, msg, t, tp } from "./i18n";
 
 type Props = { api: Api; walletId: number; go: Go };
 
 const CHART_DAYS = 30;
 const PERIODS = [
-  { days: 7, label: "Last 7 days" },
-  { days: 30, label: "Last 30 days" },
-  { days: 90, label: "Last 3 months" },
+  { days: 7, label: msg("Last 7 days") },
+  { days: 30, label: msg("Last 30 days") },
+  { days: 90, label: msg("Last 3 months") },
 ] as const;
 
 /** One account: its balance, what came in and went out, and a statement to download. */
@@ -52,7 +53,7 @@ export function WalletPage({ api, walletId, go }: Props) {
       setHistory(items);
       setError("");
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Can't reach the server.");
+      setError(caught instanceof ApiError ? t(caught.message) : t("Can't reach the server."));
     }
   }, [api, walletId]);
 
@@ -77,24 +78,24 @@ export function WalletPage({ api, walletId, go }: Props) {
   if (wallet === null) {
     return (
       <section className="empty">
-        <h1>Account not found</h1>
-        <p>It may have been closed, or it isn't one of yours.</p>
+        <h1>{t("Account not found")}</h1>
+        <p>{t("It may have been closed, or it isn't one of yours.")}</p>
         <button type="button" className="primary" onClick={() => go({ page: "dashboard" })}>
-          Back to the dashboard
+          {t("Back to the dashboard")}
         </button>
       </section>
     );
   }
 
   const month = monthTotals(history);
-  const monthName = new Date().toLocaleDateString("en-GB", { month: "long" });
+  const monthName = new Date().toLocaleDateString(locale(), { month: "long" });
   const frozen = wallet.status !== "active";
   const name = accountName(wallet);
   const filtering = query.trim() !== "" || direction !== "all" || days !== null;
 
   async function copyNumber() {
     await navigator.clipboard?.writeText(accountNumber(walletId)).catch(() => undefined);
-    toast(`Account number ${accountNumber(walletId)} copied.`);
+    toast(t("Account number {number} copied.", { number: accountNumber(walletId) }));
   }
 
   function downloadStatement() {
@@ -105,7 +106,7 @@ export function WalletPage({ api, walletId, go }: Props) {
     link.download = `atlas-${accountNumber(walletId)}-${new Date().toLocaleDateString("en-CA")}.csv`;
     link.click();
     URL.revokeObjectURL(link.href);
-    toast(`Exported ${shown.length} movements as CSV.`);
+    toast(tp(shown.length, "Exported {count} movement as CSV.", "Exported {count} movements as CSV."));
   }
 
   return (
@@ -113,11 +114,13 @@ export function WalletPage({ api, walletId, go }: Props) {
       <header className="greeting">
         <button type="button" className="back-link" onClick={() => go({ page: "dashboard" })}>
           <Icon name="back" size={18} />
-          Dashboard
+          {t("Dashboard")}
         </button>
         <h1>{name}</h1>
         <p>
-          {typeLabel(wallet)} account, no. {accountNumber(wallet.id)}
+          {wallet.account_type === "savings"
+            ? t("Savings account, no. {number}", { number: accountNumber(wallet.id) })
+            : t("Checking account, no. {number}", { number: accountNumber(wallet.id) })}
         </p>
       </header>
 
@@ -125,19 +128,19 @@ export function WalletPage({ api, walletId, go }: Props) {
         <section className={`account-card ${wallet.account_type}`} aria-labelledby="account-heading">
           <div className="card-top">
             <h2 id="account-heading">{typeLabel(wallet)}</h2>
-            <span className={frozen ? "chip frozen" : "chip"}>{frozen ? "Frozen by the bank" : "Active"}</span>
+            <span className={frozen ? "chip frozen" : "chip"}>{frozen ? t("Frozen by the bank") : t("Active")}</span>
           </div>
           <div className="card-balance">
             <div>
-              <p className="card-label">Available balance</p>
+              <p className="card-label">{t("Available balance")}</p>
               <Amount centimes={wallet.balance} size="hero" />
             </div>
             <button
               type="button"
               className="icon-button on-blue"
               aria-pressed={privacy.hidden}
-              aria-label="Hide amounts"
-              title={privacy.hidden ? "Show amounts" : "Hide amounts"}
+              aria-label={t("Hide amounts")}
+              title={privacy.hidden ? t("Show amounts") : t("Hide amounts")}
               onClick={privacy.toggle}
             >
               <Icon name={privacy.hidden ? "eye" : "eyeOff"} />
@@ -146,55 +149,55 @@ export function WalletPage({ api, walletId, go }: Props) {
           <BalanceChart points={balanceSeries(history, wallet.balance, CHART_DAYS)} />
           <div className="card-bottom">
             <span>
-              Account no. <b>{accountNumber(wallet.id)}</b>
+              {t("Account no.")} <b>{accountNumber(wallet.id)}</b>
             </span>
-            <span className="card-brand">Atlas</span>
+            <span className="card-brand">{t("Atlas")}</span>
           </div>
         </section>
 
-        <div className="quick-actions" role="group" aria-label="Quick actions">
+        <div className="quick-actions" role="group" aria-label={t("Quick actions")}>
           <QuickAction
             icon="transfer"
-            label="Transfer"
+            label={t("Transfer")}
             onClick={() => go({ page: "transfer", from: wallet.id })}
             disabled={frozen}
           />
-          <QuickAction icon="checkDeposit" label="Deposit" onClick={() => go({ page: "deposit", to: wallet.id })} />
-          <QuickAction icon="download" label="Export" onClick={downloadStatement} disabled={shown.length === 0} />
-          <QuickAction icon="copy" label="Copy number" onClick={() => void copyNumber()} />
+          <QuickAction icon="checkDeposit" label={t("Deposit")} onClick={() => go({ page: "deposit", to: wallet.id })} />
+          <QuickAction icon="download" label={t("Export")} onClick={downloadStatement} disabled={shown.length === 0} />
+          <QuickAction icon="copy" label={t("Copy number")} onClick={() => void copyNumber()} />
         </div>
 
         <section className="activity" aria-labelledby="activity-heading">
           <div className="section-head">
-            <h2 id="activity-heading">Activity</h2>
-            <span className="muted small">Each balance is worked out from the ledger, never stored</span>
+            <h2 id="activity-heading">{t("Activity")}</h2>
+            <span className="muted small">{t("Each balance is worked out from the ledger, never stored")}</span>
           </div>
 
           <div className="filters" role="search">
             <label className="search">
-              <span className="sr-only">Search activity</span>
+              <span className="sr-only">{t("Search activity")}</span>
               <Icon name="search" size={18} />
               <input
                 type="search"
-                placeholder="Search names or notes"
+                placeholder={t("Search names or notes")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
               />
             </label>
-            <div className="segmented" role="group" aria-label="Direction">
+            <div className="segmented" role="group" aria-label={t("Direction")}>
               {(["all", "in", "out"] as const).map((value) => (
                 <button key={value} type="button" aria-pressed={direction === value} onClick={() => setDirection(value)}>
-                  {value === "all" ? "All" : value === "in" ? "Money in" : "Money out"}
+                  {value === "all" ? t("All") : value === "in" ? t("Money in") : t("Money out")}
                 </button>
               ))}
             </div>
             <label className="period">
-              <span className="sr-only">Period</span>
+              <span className="sr-only">{t("Period")}</span>
               <select value={days ?? ""} onChange={(e) => setDays(e.target.value ? Number(e.target.value) : null)}>
-                <option value="">Any time</option>
+                <option value="">{t("Any time")}</option>
                 {PERIODS.map((period) => (
                   <option key={period.days} value={period.days}>
-                    {period.label}
+                    {t(period.label)}
                   </option>
                 ))}
               </select>
@@ -202,10 +205,10 @@ export function WalletPage({ api, walletId, go }: Props) {
           </div>
 
           {rows.length === 0 ? (
-            <p className="muted">No movements yet. Money you receive, deposit or send will appear here.</p>
+            <p className="muted">{t("No movements yet. Money you receive, deposit or send will appear here.")}</p>
           ) : shown.length === 0 ? (
             <div className="no-results">
-              <p>Nothing matches these filters.</p>
+              <p>{t("Nothing matches these filters.")}</p>
               <button
                 type="button"
                 className="link"
@@ -215,14 +218,14 @@ export function WalletPage({ api, walletId, go }: Props) {
                   setDays(null);
                 }}
               >
-                Clear the filters
+                {t("Clear the filters")}
               </button>
             </div>
           ) : (
             <>
               {filtering && (
                 <p className="muted small">
-                  {shown.length} of {rows.length} movements
+                  {tp(rows.length, "{shown} of {count} movement", "{shown} of {count} movements", { shown: String(shown.length) })}
                 </p>
               )}
               {groupByDay(shown).map((group) => (
@@ -238,7 +241,7 @@ export function WalletPage({ api, walletId, go }: Props) {
                 </div>
               ))}
               {history.length === HISTORY_LIMIT && (
-                <p className="muted small">Showing your latest {HISTORY_LIMIT} movements.</p>
+                <p className="muted small">{t("Showing your latest {count} movements.", { count: String(HISTORY_LIMIT) })}</p>
               )}
             </>
           )}
@@ -246,14 +249,14 @@ export function WalletPage({ api, walletId, go }: Props) {
       </div>
 
       <aside className="home-side">
-        <section className="summary" aria-label={`${monthName} so far`}>
-          <SummaryTile label={`Money in, ${monthName}`} tone="in" icon="in">
+        <section className="summary" aria-label={t("{month} so far", { month: monthName })}>
+          <SummaryTile label={t("Money in, {month}", { month: monthName })} tone="in" icon="in">
             <Amount centimes={month.moneyIn} />
           </SummaryTile>
-          <SummaryTile label={`Money out, ${monthName}`} tone="out" icon="out">
+          <SummaryTile label={t("Money out, {month}", { month: monthName })} tone="out" icon="out">
             <Amount centimes={month.moneyOut} />
           </SummaryTile>
-          <SummaryTile label="Movements this month" tone="neutral" icon="refresh">
+          <SummaryTile label={t("Movements this month")} tone="neutral" icon="refresh">
             {month.count}
           </SummaryTile>
         </section>
@@ -262,28 +265,28 @@ export function WalletPage({ api, walletId, go }: Props) {
         <StatementsCard api={api} wallet={wallet} />
         <section className="side-card details-card" aria-labelledby="details-heading">
           <div>
-            <h2 id="details-heading">Account details</h2>
+            <h2 id="details-heading">{t("Account details")}</h2>
             <dl className="details">
               <div>
-                <dt>Name</dt>
+                <dt>{t("Name")}</dt>
                 <dd>{name}</dd>
               </div>
               <div>
-                <dt>Type</dt>
+                <dt>{t("Type")}</dt>
                 <dd>{typeLabel(wallet)}</dd>
               </div>
               <div>
-                <dt>Number</dt>
+                <dt>{t("Number")}</dt>
                 <dd>{accountNumber(wallet.id)}</dd>
               </div>
               <div>
-                <dt>Currency</dt>
-                <dd>Moroccan dirham (MAD)</dd>
+                <dt>{t("Currency")}</dt>
+                <dd>{t("Moroccan dirham (MAD)")}</dd>
               </div>
               <div>
-                <dt>Opened</dt>
+                <dt>{t("Opened")}</dt>
                 <dd>
-                  {new Date(wallet.created_at).toLocaleDateString("en-GB", {
+                  {new Date(wallet.created_at).toLocaleDateString(locale(), {
                     day: "numeric",
                     month: "long",
                     year: "numeric",
@@ -305,7 +308,7 @@ function AccountSkeleton() {
   return (
     <div className="home" aria-busy="true">
       <p className="sr-only" role="status">
-        Loading the account…
+        {t("Loading the account…")}
       </p>
       <div className="home-main" aria-hidden="true">
         <div className="skeleton skeleton-title" />

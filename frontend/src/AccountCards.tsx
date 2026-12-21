@@ -9,6 +9,7 @@ import { dayLabel, monthLabel, monthsBetween, shiftMonth, thisMonth, todayUtc } 
 import { Icon } from "./Icon";
 import { formatMad, parseAmount } from "./money";
 import { usePrivacy, useToast } from "./ui";
+import { msg, t, tx } from "./i18n";
 
 function Meter({ value, max, label }: { value: number; max: number; label: string }) {
   const { hidden } = usePrivacy();
@@ -36,14 +37,16 @@ export function LimitCard({ wallet }: { wallet: Wallet }) {
         <Icon name="shield" />
       </span>
       <div>
-        <h2 id="limit-heading">Daily sending limit</h2>
+        <h2 id="limit-heading">{t("Daily sending limit")}</h2>
         <p className="side-figure">
-          <Amount centimes={left} /> <span className="muted small">left</span>
+          <Amount centimes={left} /> <span className="muted small">{t("left")}</span>
         </p>
-        <Meter value={wallet.sent_today} max={wallet.daily_limit} label="Share of the daily limit used" />
+        <Meter value={wallet.sent_today} max={wallet.daily_limit} label={t("Share of the daily limit used")} />
         <p className="muted small">
-          Sent <Amount centimes={wallet.sent_today} /> to other people in the last 24 hours, of{" "}
-          <Amount centimes={wallet.daily_limit} />. Moves between your own accounts don't count.
+          {tx(
+            "Sent {sent} to other people in the last 24 hours, of {limit}. Moves between your own accounts don't count.",
+            { sent: <Amount centimes={wallet.sent_today} />, limit: <Amount centimes={wallet.daily_limit} /> },
+          )}
         </p>
       </div>
     </section>
@@ -64,7 +67,11 @@ export function GoalCard({ api, wallet, onChanged }: { api: Api; wallet: Wallet;
     if (!amount.ok) return setError(amount.error);
     try {
       await api.setGoal(wallet.id, amount.centimes, date || null);
-      toast(`Goal set: ${formatMad(amount.centimes)}${date ? ` by ${dayLabel(date)}` : ""}.`);
+      toast(
+        date
+          ? t("Goal set: {amount} by {date}.", { amount: formatMad(amount.centimes), date: dayLabel(date) })
+          : t("Goal set: {amount}.", { amount: formatMad(amount.centimes) }),
+      );
       setEditing(false);
       setError("");
       await onChanged();
@@ -76,7 +83,7 @@ export function GoalCard({ api, wallet, onChanged }: { api: Api; wallet: Wallet;
   async function remove() {
     try {
       await api.clearGoal(wallet.id);
-      toast("Goal removed. The money stays where it is.");
+      toast(t("Goal removed. The money stays where it is."));
       setAmountText("");
       setDate("");
       setEditing(false);
@@ -96,15 +103,15 @@ export function GoalCard({ api, wallet, onChanged }: { api: Api; wallet: Wallet;
         <Icon name="target" />
       </span>
       <div>
-        <h2 id="goal-heading">Savings goal</h2>
+        <h2 id="goal-heading">{t("Savings goal")}</h2>
         {editing ? (
           <form className="panel-form" onSubmit={save} noValidate>
             <label>
-              Target in MAD
+              {t("Target in MAD")}
               <input inputMode="decimal" value={amountText} onChange={(e) => setAmountText(e.target.value)} />
             </label>
             <label>
-              By <span className="optional">(optional)</span>
+              {t("By")} <span className="optional">{t("(optional)")}</span>
               <input type="date" min={todayUtc()} value={date} onChange={(e) => setDate(e.target.value)} />
             </label>
             {error && (
@@ -114,15 +121,15 @@ export function GoalCard({ api, wallet, onChanged }: { api: Api; wallet: Wallet;
             )}
             <span className="form-actions">
               <button type="submit" className="primary small-button">
-                Save goal
+                {t("Save goal")}
               </button>
               {goal ? (
                 <button type="button" className="quiet small-button" onClick={() => void remove()}>
-                  Remove goal
+                  {t("Remove goal")}
                 </button>
               ) : (
                 <button type="button" className="quiet small-button" onClick={() => setEditing(false)}>
-                  Cancel
+                  {t("Cancel")}
                 </button>
               )}
             </span>
@@ -130,34 +137,34 @@ export function GoalCard({ api, wallet, onChanged }: { api: Api; wallet: Wallet;
         ) : goal ? (
           <>
             <p className="side-figure">
-              <Amount centimes={wallet.balance} /> <span className="muted small">of</span> <Amount centimes={goal} />
+              <Amount centimes={wallet.balance} /> <span className="muted small">{t("of")}</span> <Amount centimes={goal} />
             </p>
-            <Meter value={wallet.balance} max={goal} label="Progress towards the goal" />
+            <Meter value={wallet.balance} max={goal} label={t("Progress towards the goal")} />
             <p className="muted small">
-              {toGo === 0 ? (
-                "Goal reached. Well done."
-              ) : (
-                <>
-                  <Amount centimes={toGo} /> to go
-                  {wallet.goal_on && <> by {dayLabel(wallet.goal_on)}</>}
-                  {perMonth > 0 && (
-                    <>
-                      , about <Amount centimes={perMonth} /> a month
-                    </>
+              {toGo === 0
+                ? t("Goal reached. Well done.")
+                : tx(
+                    wallet.goal_on
+                      ? perMonth > 0
+                        ? msg("{amount} to go by {date}, about {monthly} a month.")
+                        : msg("{amount} to go by {date}.")
+                      : msg("{amount} to go."),
+                    {
+                      amount: <Amount centimes={toGo} />,
+                      date: wallet.goal_on ? dayLabel(wallet.goal_on) : "",
+                      monthly: <Amount centimes={perMonth} />,
+                    },
                   )}
-                  .
-                </>
-              )}
             </p>
             <button type="button" className="link" onClick={() => setEditing(true)}>
-              Change the goal
+              {t("Change the goal")}
             </button>
           </>
         ) : (
           <>
-            <p className="muted small">Saving for something? Set a target and see how far along you are.</p>
+            <p className="muted small">{t("Saving for something? Set a target and see how far along you are.")}</p>
             <button type="button" className="link" onClick={() => setEditing(true)}>
-              Set a goal
+              {t("Set a goal")}
             </button>
           </>
         )}
@@ -187,7 +194,7 @@ export function StatementsCard({ api, wallet }: { api: Api; wallet: Wallet }) {
       link.download = `atlas-${accountNumber(wallet.id)}-${month}.pdf`;
       link.click();
       URL.revokeObjectURL(link.href);
-      toast(`Statement for ${monthLabel(month)} downloaded.`);
+      toast(t("Statement for {month} downloaded.", { month: monthLabel(month) }));
       setError("");
     } catch (caught) {
       setError(problem(caught));
@@ -202,11 +209,11 @@ export function StatementsCard({ api, wallet }: { api: Api; wallet: Wallet }) {
         <Icon name="receipt" />
       </span>
       <div>
-        <h2 id="statements-heading">Statements</h2>
-        <p className="muted small">Opening and closing balance, and every movement, as a PDF.</p>
+        <h2 id="statements-heading">{t("Statements")}</h2>
+        <p className="muted small">{t("Opening and closing balance, and every movement, as a PDF.")}</p>
         <span className="inline-form">
           <label>
-            <span className="sr-only">Month</span>
+            <span className="sr-only">{t("Month")}</span>
             <select value={month} onChange={(e) => setMonth(e.target.value)}>
               {months.map((m) => (
                 <option key={m} value={m}>
@@ -216,7 +223,7 @@ export function StatementsCard({ api, wallet }: { api: Api; wallet: Wallet }) {
             </select>
           </label>
           <button type="button" className="small-button" disabled={busy} onClick={() => void download()}>
-            {busy ? "Preparing…" : "Download PDF"}
+            {busy ? t("Preparing…") : t("Download PDF")}
           </button>
         </span>
         {error && (

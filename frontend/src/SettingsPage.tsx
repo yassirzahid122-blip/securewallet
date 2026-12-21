@@ -2,9 +2,11 @@ import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 
 import { type Activity, type Api, ApiError, type TwoFactorSetup, type User } from "./api";
 import { describeAction, describeDevice } from "./devices";
+import { LanguagePicker } from "./LanguagePicker";
 import { Icon, type IconName } from "./Icon";
 import { shortName } from "./names";
 import { useToast } from "./ui";
+import { joinList, locale, t } from "./i18n";
 
 type Props = {
   api: Api;
@@ -57,12 +59,12 @@ export function SettingsPage({ api, user, onChanged, onPasswordChanged }: Props)
   return (
     <div className="page settings-page">
       <header className="greeting">
-        <h1>Settings</h1>
-        <p>Your profile and how you log in.</p>
+        <h1>{t("Settings")}</h1>
+        <p>{t("Your profile and how you log in.")}</p>
       </header>
 
       <h2 className="settings-heading" id="profile-heading">
-        Profile
+        {t("Profile")}
       </h2>
       <section className="settings" aria-labelledby="profile-heading">
         <div className="setting">
@@ -71,22 +73,34 @@ export function SettingsPage({ api, user, onChanged, onPasswordChanged }: Props)
               <Icon name="mail" />
             </span>
             <span className="setting-text">
-              <span className="setting-title">Email</span>
-              <span className="setting-detail">{user.email}</span>
+              <span className="setting-title">{t("Email")}</span>
+              <span className="setting-detail" dir="ltr">{user.email}</span>
             </span>
+          </div>
+        </div>
+        <div className="setting">
+          <div className="setting-row">
+            <span className="setting-icon">
+              <Icon name="globe" />
+            </span>
+            <span className="setting-text">
+              <span className="setting-title">{t("Language")}</span>
+              <span className="setting-detail">{t("For this browser. Amounts and dates follow it too.")}</span>
+            </span>
+            <LanguagePicker />
           </div>
         </div>
         <SettingRow
           icon="user"
-          title="Name"
+          title={t("Name")}
           detail={
             user.full_name
-              ? `People who pay you see "${shortName(user.full_name)}"`
-              : "Add one so people can check it's you before they pay"
+              ? t("People who pay you see “{name}”", { name: shortName(user.full_name) })
+              : t("Add one so people can check it's you before they pay")
           }
-          state={user.full_name ? "Set" : "Not set"}
+          state={user.full_name ? t("Set") : t("Not set")}
           tone={user.full_name ? "good" : "warn"}
-          action={open === "name" ? "Close" : user.full_name ? "Edit" : "Add"}
+          action={open === "name" ? t("Close") : user.full_name ? t("Edit") : t("Add")}
           onAction={toggleName}
           expanded={open === "name"}
         >
@@ -103,7 +117,7 @@ export function SettingsPage({ api, user, onChanged, onPasswordChanged }: Props)
       </section>
 
       <h2 className="settings-heading" id="login-heading">
-        Logging in
+        {t("Logging in")}
       </h2>
       <section className="settings" aria-labelledby="login-heading">
         {/* Customers don't see two-factor login. Admins still need it, since the Bank admin pages
@@ -111,11 +125,11 @@ export function SettingsPage({ api, user, onChanged, onPasswordChanged }: Props)
         {(user.role !== "user" || on) && (
           <SettingRow
             icon="shield"
-            title="Two-factor login"
-            detail={on ? "A code from your phone each time you log in" : "Add a code from your phone when you log in"}
-            state={on ? "On" : "Off"}
+            title={t("Two-factor login")}
+            detail={on ? t("A code from your phone each time you log in") : t("Add a code from your phone when you log in")}
+            state={on ? t("On") : t("Off")}
             tone={on ? "good" : "warn"}
-            action={open === "two-factor" ? "Close" : on ? "Manage" : starting ? "Preparing…" : "Set up"}
+            action={open === "two-factor" ? t("Close") : on ? t("Manage") : starting ? t("Preparing…") : t("Set up")}
             onAction={() => void toggleTwoFactor()}
             expanded={open === "two-factor"}
           >
@@ -136,18 +150,18 @@ export function SettingsPage({ api, user, onChanged, onPasswordChanged }: Props)
                 }}
               />
             ) : (
-              <p className="muted">Preparing your QR code…</p>
+              <p className="muted">{t("Preparing your QR code…")}</p>
             )}
           </SettingRow>
         )}
 
         <SettingRow
           icon="lock"
-          title="Password"
-          detail="Changing it logs you out on every device"
-          state="Set"
+          title={t("Password")}
+          detail={t("Changing it logs you out on every device")}
+          state={t("Set")}
           tone="good"
-          action={open === "password" ? "Close" : "Change"}
+          action={open === "password" ? t("Close") : t("Change")}
           onAction={togglePassword}
           expanded={open === "password"}
         >
@@ -231,29 +245,29 @@ function TurnOn({ api, setup, onChanged }: { api: Api; setup: TwoFactorSetup; on
     <form className="setup" onSubmit={confirm}>
       <ol className="steps">
         <li>
-          <h3>Scan this code with your authenticator app</h3>
-          <p className="muted small">Google Authenticator, Microsoft Authenticator or 1Password all work.</p>
+          <h3>{t("Scan this code with your authenticator app")}</h3>
+          <p className="muted small">{t("Google Authenticator, Microsoft Authenticator or 1Password all work.")}</p>
           {/* An <img> can't run scripts inside the SVG, unlike inserting the markup into the page. */}
           <img
             className="qr"
             src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qr_code_svg)}`}
-            alt="QR code to add Atlas Savings & Trust to your authenticator app"
+            alt={t("QR code to add Atlas Savings & Trust to your authenticator app")}
             width={180}
             height={180}
           />
           <p className="muted small">
-            Can't scan it? Type this key into the app instead:
+            {t("Can't scan it? Type this key into the app instead:")}
             <br />
             <code className="secret">{groupInFours(setup.secret)}</code>
           </p>
         </li>
         <li>
-          <h3>Enter the code the app shows</h3>
+          <h3>{t("Enter the code the app shows")}</h3>
           <p className="muted small">
-            Two-factor login turns on only once a code works, so a bad scan can't lock you out.
+            {t("Two-factor login turns on only once a code works, so a bad scan can't lock you out.")}
           </p>
           <label>
-            Code
+            {t("Code")}
             <input
               className="code-input"
               inputMode="numeric"
@@ -272,7 +286,7 @@ function TurnOn({ api, setup, onChanged }: { api: Api; setup: TwoFactorSetup; on
             </p>
           )}
           <button type="submit" className="primary" disabled={busy || code.length !== 6}>
-            {busy ? "Checking…" : "Turn on two-factor login"}
+            {busy ? t("Checking…") : t("Turn on two-factor login")}
           </button>
         </li>
       </ol>
@@ -303,12 +317,11 @@ function TurnOff({ api, onChanged }: { api: Api; onChanged: (user: User) => void
   return (
     <form onSubmit={submit} className="panel-form">
       <p className="muted small">
-        Turning it off needs your password and a current code, so someone who finds your open session can't switch
-        it off.
+        {t("Turning it off needs your password and a current code, so someone who finds your open session can't switch it off.")}
       </p>
       <div className="field-pair">
         <label>
-          Password
+          {t("Password")}
           <input
             type="password"
             autoComplete="current-password"
@@ -318,7 +331,7 @@ function TurnOff({ api, onChanged }: { api: Api; onChanged: (user: User) => void
           />
         </label>
         <label>
-          Code
+          {t("Code")}
           <input
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -335,7 +348,7 @@ function TurnOff({ api, onChanged }: { api: Api; onChanged: (user: User) => void
         </p>
       )}
       <button type="submit" className="danger" disabled={busy}>
-        {busy ? "Turning off…" : "Turn off two-factor login"}
+        {busy ? t("Turning off…") : t("Turn off two-factor login")}
       </button>
     </form>
   );
@@ -353,11 +366,11 @@ function ChangePassword({ api, twoFactorOn, onDone }: { api: Api; twoFactorOn: b
     event.preventDefault();
     setError("");
     if (next.length < MIN_PASSWORD) {
-      setError(`The new password needs at least ${MIN_PASSWORD} characters.`);
+      setError(t("The new password needs at least {count} characters.", { count: String(MIN_PASSWORD) }));
       return;
     }
     if (next !== repeat) {
-      setError("The two new passwords don't match.");
+      setError(t("The two new passwords don't match."));
       return;
     }
     setBusy(true);
@@ -374,11 +387,10 @@ function ChangePassword({ api, twoFactorOn, onDone }: { api: Api; twoFactorOn: b
   return (
     <form onSubmit={submit} className="panel-form" noValidate>
       <p className="muted small">
-        After the change you're logged out everywhere, including here, so anyone who knew the old password loses
-        access.
+        {t("After the change you're logged out everywhere, including here, so anyone who knew the old password loses access.")}
       </p>
       <label>
-        Current password
+        {t("Current password")}
         <input
           type="password"
           autoComplete="current-password"
@@ -388,7 +400,7 @@ function ChangePassword({ api, twoFactorOn, onDone }: { api: Api; twoFactorOn: b
       </label>
       <div className="field-pair">
         <label>
-          New password
+          {t("New password")}
           <input
             type="password"
             autoComplete="new-password"
@@ -398,7 +410,7 @@ function ChangePassword({ api, twoFactorOn, onDone }: { api: Api; twoFactorOn: b
           />
         </label>
         <label>
-          Repeat new password
+          {t("Repeat new password")}
           <input
             type="password"
             autoComplete="new-password"
@@ -408,11 +420,13 @@ function ChangePassword({ api, twoFactorOn, onDone }: { api: Api; twoFactorOn: b
         </label>
       </div>
       <p id="password-rule" className="muted small">
-        At least {MIN_PASSWORD} characters. A few unrelated words are easier to remember than symbols.
+        {t("At least {count} characters. A few unrelated words are easier to remember than symbols.", {
+          count: String(MIN_PASSWORD),
+        })}
       </p>
       {twoFactorOn && (
         <label className="short">
-          Code
+          {t("Code")}
           <input
             inputMode="numeric"
             autoComplete="one-time-code"
@@ -428,7 +442,7 @@ function ChangePassword({ api, twoFactorOn, onDone }: { api: Api; twoFactorOn: b
         </p>
       )}
       <button type="submit" className="primary" disabled={busy}>
-        {busy ? "Changing…" : "Change password"}
+        {busy ? t("Changing…") : t("Change password")}
       </button>
     </form>
   );
@@ -443,19 +457,19 @@ function EditName({ api, current, onSaved }: { api: Api; current: string; onSave
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!name.trim()) {
-      setError("Enter your name.");
+      setError(t("Enter your name."));
       return;
     }
     setBusy(true);
     setError("");
     try {
       const user = await api.updateName(name.trim());
-      toast("Name saved.");
+      toast(t("Name saved."));
       onSaved(user);
     } catch (caught) {
       setError(
         caught instanceof ApiError && caught.code === "validation_error"
-          ? "Use up to 80 characters, on one line."
+          ? t("Use up to 80 characters, on one line.")
           : securityError(caught),
       );
       setBusy(false);
@@ -465,21 +479,20 @@ function EditName({ api, current, onSaved }: { api: Api; current: string; onSave
   return (
     <form onSubmit={submit} className="panel-form" noValidate>
       <p className="muted small">
-        Only the short form is ever shown to others: your first name and the first letter of your last name. Never
-        your email.
+        {t("Only the short form is ever shown to others: your first name and the first letter of your last name. Never your email.")}
       </p>
       <label className="short-wide">
-        Full name
+        {t("Full name")}
         <input autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      {name.trim() && <p className="muted small">Others will see: {shortName(name)}</p>}
+      {name.trim() && <p className="muted small">{t("Others will see: {name}", { name: shortName(name) })}</p>}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       <button type="submit" className="primary" disabled={busy}>
-        {busy ? "Saving…" : "Save name"}
+        {busy ? t("Saving…") : t("Save name")}
       </button>
     </form>
   );
@@ -503,15 +516,15 @@ function RecentActivity({ api }: { api: Api }) {
   return (
     <section className="sign-ins" aria-labelledby="sign-ins-heading">
       <div className="section-head">
-        <h2 id="sign-ins-heading">Recent sign-ins and changes</h2>
-        <span className="muted small">From the audit log. Don't recognise one? Change your password.</span>
+        <h2 id="sign-ins-heading">{t("Recent sign-ins and changes")}</h2>
+        <span className="muted small">{t("From the audit log. Don't recognise one? Change your password.")}</span>
       </div>
       {failed ? (
-        <p className="muted">Can't load your recent activity right now.</p>
+        <p className="muted">{t("Can't load your recent activity right now.")}</p>
       ) : events === null ? (
-        <p className="muted">Loading…</p>
+        <p className="muted">{t("Loading…")}</p>
       ) : events.length === 0 ? (
-        <p className="muted">Nothing yet.</p>
+        <p className="muted">{t("Nothing yet.")}</p>
       ) : (
         <ul>
           {events.map((event, index) => {
@@ -524,8 +537,7 @@ function RecentActivity({ api }: { api: Api }) {
                 <span className="sign-in-text">
                   <b>{text}</b>
                   <span className="muted small">
-                    {describeDevice(event.user_agent)}
-                    {event.ip ? `, ${event.ip}` : ""}
+                    {joinList([describeDevice(event.user_agent), event.ip ?? ""].filter(Boolean))}
                   </span>
                 </span>
                 <time dateTime={event.created_at} className="muted small">
@@ -542,10 +554,13 @@ function RecentActivity({ api }: { api: Api }) {
 
 function formatWhen(iso: string): string {
   const when = new Date(iso);
-  const time = when.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  const time = when.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
   const today = new Date();
-  if (when.toDateString() === today.toDateString()) return `Today, ${time}`;
-  return `${when.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${time}`;
+  const day =
+    when.toDateString() === today.toDateString()
+      ? t("Today")
+      : when.toLocaleDateString(locale(), { day: "numeric", month: "short" });
+  return joinList([day, time]);
 }
 
 function groupInFours(secret: string): string {
@@ -553,19 +568,19 @@ function groupInFours(secret: string): string {
 }
 
 function securityError(caught: unknown): string {
-  if (!(caught instanceof ApiError)) return "Can't reach the server.";
+  if (!(caught instanceof ApiError)) return t("Can't reach the server.");
   switch (caught.code) {
     case "invalid_two_factor_code":
-      return "That code didn't work. Check the app's clock, wait for the next code and try again.";
+      return t("That code didn't work. Check the app's clock, wait for the next code and try again.");
     case "invalid_credentials":
-      return "The password or the code is wrong.";
+      return t("The password or the code is wrong.");
     case "two_factor_code_required":
-      return "Enter the 6-digit code from your authenticator app.";
+      return t("Enter the 6-digit code from your authenticator app.");
     case "two_factor_already_enabled":
-      return "Two-factor login is already on. Reload the page to see it.";
+      return t("Two-factor login is already on. Reload the page to see it.");
     case "validation_error":
-      return `Check the new password: it needs ${MIN_PASSWORD} to 128 characters.`;
+      return t("Check the new password: it needs {min} to 128 characters.", { min: String(MIN_PASSWORD) });
     default:
-      return caught.message;
+      return t(caught.message);
   }
 }

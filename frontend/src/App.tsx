@@ -9,6 +9,7 @@ import { CardsPage } from "./CardsPage";
 import { HelpPage } from "./HelpPage";
 import { Icon, type IconName } from "./Icon";
 import { Bell, LiveProvider, useLiveNotices } from "./live";
+import { msg, t, useLang } from "./i18n";
 import { LoginPage } from "./LoginPage";
 import { InsightsPage } from "./InsightsPage";
 import { initials } from "./names";
@@ -45,6 +46,7 @@ export function App({ api }: { api?: Api }) {
 
 function Screens({ api: given }: { api?: Api }) {
   const [theme, toggleTheme] = useTheme();
+  const language = useLang(); // a new language re-renders everything below
   const [user, setUser] = useState<User | null>(null);
   const [view, setView] = useState<View>({ page: "dashboard" });
   const [notice, setNotice] = useState("");
@@ -56,7 +58,7 @@ function Screens({ api: given }: { api?: Api }) {
       given ??
       new Api("/api", () => {
         setUser(null);
-        setNotice("Your session ended. Log in again to continue.");
+        setNotice(msg("Your session ended. Log in again to continue."));
       }),
     [given],
   );
@@ -88,7 +90,7 @@ function Screens({ api: given }: { api?: Api }) {
   if (!user && resuming) {
     return (
       <p className="resuming" role="status">
-        Opening {BANK_NAME}…
+        {t("Opening {bank}…", { bank: BANK_NAME })}
       </p>
     );
   }
@@ -112,16 +114,16 @@ function Screens({ api: given }: { api?: Api }) {
   }
 
   const pages: { page: Page; label: string; icon: IconName }[] = [
-    { page: "dashboard", label: "Dashboard", icon: "home" },
-    { page: "transfer", label: "Transfer", icon: "transfer" },
-    { page: "payments", label: "Payments", icon: "calendar" },
-    { page: "cards", label: "Cards", icon: "card" },
-    { page: "insights", label: "Insights", icon: "chart" },
-    { page: "deposit", label: "Deposit", icon: "checkDeposit" },
-    { page: "help", label: "Help", icon: "help" },
-    { page: "settings", label: "Settings", icon: "settings" },
+    { page: "dashboard", label: t("Dashboard"), icon: "home" },
+    { page: "transfer", label: t("Transfer"), icon: "transfer" },
+    { page: "payments", label: t("Payments"), icon: "calendar" },
+    { page: "cards", label: t("Cards"), icon: "card" },
+    { page: "insights", label: t("Insights"), icon: "chart" },
+    { page: "deposit", label: t("Deposit"), icon: "checkDeposit" },
+    { page: "help", label: t("Help"), icon: "help" },
+    { page: "settings", label: t("Settings"), icon: "settings" },
     ...(user.role !== "user"
-      ? [{ page: "admin" as const, label: user.is_admin ? "Bank admin" : "Bank support", icon: "flag" as const }]
+      ? [{ page: "admin" as const, label: user.is_admin ? t("Bank admin") : t("Bank support"), icon: "flag" as const }]
       : []),
   ];
   // An account's page belongs to the dashboard in the menu.
@@ -138,7 +140,7 @@ function Screens({ api: given }: { api?: Api }) {
           <span className="brand-name">{BANK_NAME}</span>
         </span>
         <Bell notices={live.notices} go={go} />
-        <nav aria-label="Pages" className="nav">
+        <nav aria-label={t("Pages")} className="nav">
           {pages.map((item) => (
             <button
               key={item.page}
@@ -158,27 +160,27 @@ function Screens({ api: given }: { api?: Api }) {
           </span>
           <span className="who">
             {user.full_name && <b>{user.full_name}</b>}
-            <span>{user.email}</span>
+            <span dir="ltr">{user.email}</span>
           </span>
           <button
             type="button"
             className="theme-toggle"
             aria-pressed={theme === "dark"}
-            aria-label="Dark mode"
-            title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label={t("Dark mode")}
+            title={theme === "dark" ? t("Switch to light mode") : t("Switch to dark mode")}
             onClick={toggleTheme}
           >
             <Icon name={theme === "dark" ? "sun" : "moon"} />
           </button>
           <button type="button" className="logout" onClick={logOut}>
             <Icon name="logout" />
-            Log out
+            {t("Log out")}
           </button>
         </div>
-        <p className="demo-tag">Demo bank, no real money</p>
+        <p className="demo-tag">{t("Demo bank, no real money")}</p>
       </aside>
       <LiveProvider value={live.version}>
-      <main>
+      <main key={language}>
         {view.page === "dashboard" && <DashboardPage api={api} user={user} go={go} />}
         {view.page === "account" && <WalletPage key={view.id} api={api} walletId={view.id} go={go} />}
         {view.page === "transfer" && <TransferPage key={view.from ?? 0} api={api} from={view.from} />}
@@ -203,7 +205,7 @@ function Screens({ api: given }: { api?: Api }) {
             onChanged={setUser}
             onPasswordChanged={() => {
               setUser(null);
-              setNotice("Password changed. Log in again with your new password.");
+              setNotice(msg("Password changed. Log in again with your new password."));
             }}
           />
         )}

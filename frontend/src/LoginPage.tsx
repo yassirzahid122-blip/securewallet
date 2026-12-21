@@ -2,6 +2,8 @@ import { type FormEvent, useState } from "react";
 
 import { type Api, ApiError, type User } from "./api";
 import { Icon } from "./Icon";
+import { t, tx } from "./i18n";
+import { LanguagePicker } from "./LanguagePicker";
 
 type Props = { api: Api; notice?: string; onLoggedIn: (user: User) => void };
 
@@ -55,41 +57,42 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
           {/* A picture of a card, not real data: hidden from screen readers. */}
           <div className="demo-card" aria-hidden="true">
             <span className="demo-card-top">
-              <span>Checking</span>
+              <span>{t("Checking")}</span>
               <span>MAD</span>
             </span>
             <span className="demo-card-chip" />
-            <span className="demo-card-number">Account •••• 0002</span>
+            <span className="demo-card-number">{t("Account {number}", { number: "•••• 0002" })}</span>
           </div>
-          <p className="login-tagline">Everyday banking in dirhams, counted to the centime.</p>
+          <p className="login-tagline">{t("Everyday banking in dirhams, counted to the centime.")}</p>
           <ul className="login-features">
             <li>
               <Icon name="savings" />
-              Checking and savings accounts, up to five, all on one dashboard
+              {t("Checking and savings accounts, up to five, all on one dashboard")}
             </li>
             <li>
               <Icon name="checkDeposit" />
-              Deposit a check with your phone's camera
+              {t("Deposit a check with your phone's camera")}
             </li>
             <li>
               <Icon name="transfer" />
-              Free transfers that arrive at once, never charged twice
+              {t("Free transfers that arrive at once, never charged twice")}
             </li>
           </ul>
         </div>
-        <p className="demo-tag">A demo bank for a portfolio project. No real money, no real accounts.</p>
+        <p className="demo-tag">{t("A demo bank for a portfolio project. No real money, no real accounts.")}</p>
       </aside>
 
       <div className="login-panel">
+        <LanguagePicker className="login-languages" />
         <div className="login-form">
           {mfaToken === null ? (
             <>
-              <h1>Welcome back</h1>
-              <p className="muted">Log in to your accounts.</p>
-              {notice && <p className="notice">{notice}</p>}
+              <h1>{t("Welcome back")}</h1>
+              <p className="muted">{t("Log in to your accounts.")}</p>
+              {notice && <p className="notice">{t(notice)}</p>}
               <form onSubmit={submitPassword} className="stack-form">
                 <label>
-                  Email
+                  {t("Email")}
                   <input
                     type="email"
                     autoComplete="username"
@@ -98,7 +101,7 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
                     onChange={(e) => setEmail(e.target.value)}
                   />
                 </label>
-                <label htmlFor="login-password">Password</label>
+                <label htmlFor="login-password">{t("Password")}</label>
                 <div className="password-field">
                   <input
                     id="login-password"
@@ -111,7 +114,7 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
                   <button
                     type="button"
                     className="reveal"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={showPassword ? t("Hide password") : t("Show password")}
                     aria-pressed={showPassword}
                     onClick={() => setShowPassword((shown) => !shown)}
                   >
@@ -120,7 +123,7 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
                 </div>
                 {error && <p className="error" role="alert">{error}</p>}
                 <button type="submit" className="primary big" disabled={busy}>
-                  {busy ? "Logging in…" : "Log in"}
+                  {busy ? t("Logging in…") : t("Log in")}
                 </button>
               </form>
             </>
@@ -129,14 +132,16 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
               <span className="step-icon">
                 <Icon name="lock" size={26} />
               </span>
-              <h1>Two-step check</h1>
+              <h1>{t("Two-step check")}</h1>
               <p className="muted">
-                Your account has two-factor login. Enter the 6-digit code your authenticator app shows for
-                Atlas Savings &amp; Trust.
+                {t(
+                  "Your account has two-factor login. Enter the 6-digit code your authenticator app shows for {bank}.",
+                  { bank: "Atlas Savings & Trust" },
+                )}
               </p>
               <form onSubmit={submitCode} className="stack-form">
                 <label>
-                  Code
+                  {t("Code")}
                   <input
                     className="code-input"
                     inputMode="numeric"
@@ -152,7 +157,7 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
                 </label>
                 {error && <p className="error" role="alert">{error}</p>}
                 <button type="submit" className="primary big" disabled={busy}>
-                  {busy ? "Checking…" : "Log in"}
+                  {busy ? t("Checking…") : t("Log in")}
                 </button>
                 <button
                   type="button"
@@ -163,15 +168,19 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
                     setError("");
                   }}
                 >
-                  Use a different account
+                  {t("Use a different account")}
                 </button>
               </form>
             </>
           )}
 
           <div className="hint demo-hint">
-            <b>Trying the demo?</b> Run <code>python -m app.cli seed-demo</code>, then log in as{" "}
-            <code>demo-ali@example.com</code> with <code>demo-password-123</code>.
+            <b>{t("Trying the demo?")}</b>{" "}
+            {tx("Run {command}, then log in as {email} with {password}.", {
+              command: <code>python -m app.cli seed-demo</code>,
+              email: <code>demo-ali@example.com</code>,
+              password: <code>demo-password-123</code>,
+            })}
           </div>
         </div>
       </div>
@@ -180,16 +189,16 @@ export function LoginPage({ api, notice, onLoggedIn }: Props) {
 }
 
 function loginError(caught: unknown): string {
-  if (!(caught instanceof ApiError)) return "Can't reach the server. Check that the API is running.";
+  if (!(caught instanceof ApiError)) return t("Can't reach the server. Check that the API is running.");
   switch (caught.code) {
     case "invalid_credentials":
       // The API gives the same answer for a locked account, on purpose: so does this.
-      return "Wrong email or password. After 5 wrong tries the account locks for 15 minutes.";
+      return t("Wrong email or password. After 5 wrong tries the account locks for 15 minutes.");
     case "invalid_two_factor_code":
-      return "That code didn't work. Wait for a new one in your app and try again.";
+      return t("That code didn't work. Wait for a new one in your app and try again.");
     case "rate_limited":
-      return "Too many attempts from here. Wait a minute and try again.";
+      return t("Too many attempts from here. Wait a minute and try again.");
     default:
-      return caught.message;
+      return t(caught.message); // the API's English sentence, translated when known
   }
 }

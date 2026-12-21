@@ -6,6 +6,7 @@ import { Icon } from "./Icon";
 import { initials } from "./names";
 import type { PaymentsData } from "./PaymentsPage";
 import { useToast } from "./ui";
+import { t } from "./i18n";
 
 /** Saved payees: an account number with a nickname you chose, ready on the transfer page. */
 export function Payees({ api, payees, reload }: PaymentsData) {
@@ -19,13 +20,17 @@ export function Payees({ api, payees, reload }: PaymentsData) {
     event.preventDefault();
     const walletId = Number(number);
     if (!Number.isInteger(walletId) || walletId <= 0) {
-      setError("Enter the account number, digits only.");
+      setError(t("Enter the account number, digits only."));
       return;
     }
     setBusy(true);
     try {
       const saved = await api.addPayee(walletId, nickname);
-      toast(`${saved.nickname} saved${saved.name ? `, the account of ${saved.name}` : ""}.`);
+      toast(
+        saved.name
+          ? t("{nickname} saved, the account of {name}.", { nickname: saved.nickname, name: saved.name })
+          : t("{nickname} saved.", { nickname: saved.nickname }),
+      );
       setNumber("");
       setNickname("");
       setError("");
@@ -41,12 +46,12 @@ export function Payees({ api, payees, reload }: PaymentsData) {
     <div className="page-columns">
       <section className="panel" aria-labelledby="payees-heading">
         <div className="section-head">
-          <h2 id="payees-heading">Saved payees</h2>
-          <span className="muted small">{payees.length} of 50</span>
+          <h2 id="payees-heading">{t("Saved payees")}</h2>
+          <span className="muted small">{t("{count} of {max}", { count: String(payees.length), max: "50" })}</span>
         </div>
         {payees.length === 0 ? (
           <p className="muted empty-inline">
-            No one saved yet. Add the people you pay often, and they'll be one tap away when you send money.
+            {t("No one saved yet. Add the people you pay often, and they'll be one tap away when you send money.")}
           </p>
         ) : (
           <ul className="rows">
@@ -58,15 +63,15 @@ export function Payees({ api, payees, reload }: PaymentsData) {
       </section>
       <section className="side-card form-card" aria-labelledby="add-payee-heading">
         <div>
-          <h2 id="add-payee-heading">Add a payee</h2>
+          <h2 id="add-payee-heading">{t("Add a payee")}</h2>
           <form className="panel-form" onSubmit={add} noValidate>
             <label>
-              Account number
+              {t("Account number")}
               <input inputMode="numeric" required value={number} onChange={(e) => setNumber(e.target.value.trim())} />
             </label>
             <label>
-              Nickname
-              <input required maxLength={40} placeholder="Landlord, Mum, Padel club" value={nickname} onChange={(e) => setNickname(e.target.value)} />
+              {t("Nickname")}
+              <input required maxLength={40} placeholder={t("Landlord, Mum, Padel club")} value={nickname} onChange={(e) => setNickname(e.target.value)} />
             </label>
             {error && (
               <p className="error" role="alert">
@@ -74,10 +79,10 @@ export function Payees({ api, payees, reload }: PaymentsData) {
               </p>
             )}
             <button type="submit" className="primary" disabled={busy || !nickname.trim()}>
-              {busy ? "Saving…" : "Save payee"}
+              {busy ? t("Saving…") : t("Save payee")}
             </button>
           </form>
-          <p className="muted small">We check the number exists and show whose it is, so a typo can't save the wrong person.</p>
+          <p className="muted small">{t("We check the number exists and show whose it is, so a typo can't save the wrong person.")}</p>
         </div>
       </section>
     </div>
@@ -114,7 +119,7 @@ function PayeeRow({ api, payee, reload }: RowProps) {
           className="row-edit"
           onSubmit={(event) => {
             event.preventDefault();
-            void run(() => api.renamePayee(payee.id, nickname), `Renamed to ${nickname.trim()}.`).then(() =>
+            void run(() => api.renamePayee(payee.id, nickname), t("Renamed to {name}.", { name: nickname.trim() })).then(() =>
               setEditing(false),
             );
           }}
@@ -124,17 +129,19 @@ function PayeeRow({ api, payee, reload }: RowProps) {
             <input autoFocus maxLength={40} value={nickname} onChange={(e) => setNickname(e.target.value)} />
           </label>
           <button type="submit" className="primary small-button" disabled={!nickname.trim()}>
-            Save
+            {t("Save")}
           </button>
           <button type="button" className="quiet small-button" onClick={() => setEditing(false)}>
-            Cancel
+            {t("Cancel")}
           </button>
         </form>
       ) : (
         <span className="row-text">
           <b>{payee.nickname}</b>
           <span className="muted small">
-            {payee.name ? `${payee.name}, ` : ""}account {accountNumber(payee.wallet_id)}
+            {payee.name
+              ? t("{name}, account {number}", { name: payee.name, number: accountNumber(payee.wallet_id) })
+              : t("Account {number}", { number: accountNumber(payee.wallet_id) })}
           </span>
         </span>
       )}
@@ -145,20 +152,20 @@ function PayeeRow({ api, payee, reload }: RowProps) {
               <button
                 type="button"
                 className="danger small-button"
-                onClick={() => void run(() => api.removePayee(payee.id), `${payee.nickname} removed.`)}
+                onClick={() => void run(() => api.removePayee(payee.id), t("{name} removed.", { name: payee.nickname }))}
               >
-                Remove {payee.nickname}
+                {t("Remove {name}", { name: payee.nickname })}
               </button>
               <button type="button" className="quiet small-button" onClick={() => setConfirming(false)}>
-                Keep
+                {t("Keep")}
               </button>
             </>
           ) : (
             <>
-              <button type="button" className="icon-button" aria-label={`Rename ${payee.nickname}`} onClick={() => setEditing(true)}>
+              <button type="button" className="icon-button" aria-label={t("Rename {name}", { name: payee.nickname })} onClick={() => setEditing(true)}>
                 <Icon name="settings" size={18} />
               </button>
-              <button type="button" className="icon-button" aria-label={`Remove ${payee.nickname}`} onClick={() => setConfirming(true)}>
+              <button type="button" className="icon-button" aria-label={t("Remove {name}", { name: payee.nickname })} onClick={() => setConfirming(true)}>
                 <Icon name="close" size={18} />
               </button>
             </>

@@ -7,6 +7,7 @@ import { findTopic, type HelpTarget, type HelpTopic, SUGGESTED, TOPICS } from ".
 import { Icon } from "./Icon";
 import { useToast } from "./ui";
 import { useLiveVersion } from "./live";
+import { locale, t } from "./i18n";
 
 type Tab = "help" | "messages";
 type Props = { api: Api; user: User; tab?: Tab; draft?: string; go: Go };
@@ -23,10 +24,10 @@ export function HelpPage({ api, user, tab = "help", draft, go }: Props) {
   return (
     <div className="page help-page">
       <header className="greeting">
-        <h1>Help</h1>
-        <p>Instant answers to common questions, and a direct line to our team for everything else.</p>
+        <h1>{t("Help")}</h1>
+        <p>{t("Instant answers to common questions, and a direct line to our team for everything else.")}</p>
       </header>
-      <div className="segmented tabs" role="tablist" aria-label="Help">
+      <div className="segmented tabs" role="tablist" aria-label={t("Help")}>
         <button
           type="button"
           role="tab"
@@ -35,7 +36,7 @@ export function HelpPage({ api, user, tab = "help", draft, go }: Props) {
           aria-controls="panel-help"
           onClick={() => setCurrent("help")}
         >
-          <Icon name="help" size={18} /> Questions
+          <Icon name="help" size={18} /> {t("Questions")}
         </button>
         <button
           type="button"
@@ -45,7 +46,7 @@ export function HelpPage({ api, user, tab = "help", draft, go }: Props) {
           aria-controls="panel-messages"
           onClick={() => setCurrent("messages")}
         >
-          <Icon name="chat" size={18} /> Messages
+          <Icon name="chat" size={18} /> {t("Messages")}
         </button>
       </div>
 
@@ -80,7 +81,7 @@ function HelpChat({ firstName, onAction, onAskBank }: ChatProps) {
     {
       id: 0,
       from: "help",
-      text: `Hello${firstName ? ` ${firstName}` : ""}. Ask a question about your accounts, transfers or checks, or pick one below.`,
+      text: firstName ? t("Hello {name}. Ask a question about your accounts, transfers or checks, or pick one below.", { name: firstName }) : t("Hello. Ask a question about your accounts, transfers or checks, or pick one below."),
     },
   ]);
   const [question, setQuestion] = useState("");
@@ -94,11 +95,11 @@ function HelpChat({ firstName, onAction, onAskBank }: ChatProps) {
   function ask(text: string, topic: HelpTopic | null = findTopic(text)) {
     const you: Line = { id: nextId.current++, from: "you", text };
     const answer: Line = topic
-      ? { id: nextId.current++, from: "help", text: topic.answer, topic }
+      ? { id: nextId.current++, from: "help", text: t(topic.answer), topic }
       : {
           id: nextId.current++,
           from: "help",
-          text: "I don't have a ready answer for that one. Our team can help: send it to them as a message and they'll reply here.",
+          text: t("I don't have a ready answer for that one. Our team can help: send it to them as a message and they'll reply here."),
           unanswered: text,
         };
     setLines((current) => [...current, you, answer]);
@@ -117,7 +118,7 @@ function HelpChat({ firstName, onAction, onAskBank }: ChatProps) {
   );
 
   return (
-    <section className="chat" aria-label="Help questions">
+    <section className="chat" aria-label={t("Help questions")}>
       <div className="chat-log" role="log" aria-live="polite">
         {lines.map((line) => (
           <div key={line.id} className={`bubble-row ${line.from}`}>
@@ -127,16 +128,16 @@ function HelpChat({ firstName, onAction, onAskBank }: ChatProps) {
               </span>
             )}
             <div className="bubble">
-              <span className="sr-only">{line.from === "you" ? "You: " : "Help: "}</span>
+              <span className="sr-only">{line.from === "you" ? t("You:") : t("Help:")} </span>
               <p>{line.text}</p>
               {line.topic?.action && (
                 <button type="button" className="bubble-action" onClick={() => onAction(line.topic!.action!.target)}>
-                  {line.topic.action.label}
+                  {t(line.topic.action.label)}
                 </button>
               )}
               {line.unanswered && (
                 <button type="button" className="bubble-action" onClick={() => onAskBank(line.unanswered!)}>
-                  Send it to the bank
+                  {t("Send it to the bank")}
                 </button>
               )}
             </div>
@@ -145,31 +146,31 @@ function HelpChat({ firstName, onAction, onAskBank }: ChatProps) {
         <div ref={end} />
       </div>
 
-      <div className="chips" aria-label="Common questions">
+      <div className="chips" aria-label={t("Common questions")}>
         {suggested.map((topic) => (
-          <button key={topic.id} type="button" className="chip-button" onClick={() => ask(topic.question, topic)}>
-            {topic.question}
+          <button key={topic.id} type="button" className="chip-button" onClick={() => ask(t(topic.question), topic)}>
+            {t(topic.question)}
           </button>
         ))}
       </div>
 
       <form className="composer" onSubmit={submit}>
         <label className="sr-only" htmlFor="help-question">
-          Your question
+          {t("Your question")}
         </label>
         <input
           id="help-question"
-          placeholder="Ask a question, like “when will my check clear?”"
+          placeholder={t("Ask a question, like “when will my check clear?”")}
           maxLength={200}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
         />
-        <button type="submit" className="primary" aria-label="Ask">
+        <button type="submit" className="primary" aria-label={t("Ask")}>
           <Icon name="send" />
         </button>
       </form>
       <p className="muted small chat-note">
-        These are ready answers about {BANK_NAME}, not a person. For anything about your own money, use Messages.
+        {t("These are ready answers about {bank}, not a person. For anything about your own money, use Messages.", { bank: BANK_NAME })}
       </p>
     </section>
   );
@@ -188,7 +189,7 @@ function Messages({ api, draft }: { api: Api; draft: string }) {
       setMessages(await api.messages());
     } catch (caught) {
       setMessages([]);
-      setError(caught instanceof ApiError ? caught.message : "Can't reach the server.");
+      setError(caught instanceof ApiError ? t(caught.message) : t("Can't reach the server."));
     }
   }, [api]);
 
@@ -212,14 +213,14 @@ function Messages({ api, draft }: { api: Api; draft: string }) {
       const sent = await api.sendMessage(body);
       setMessages((current) => [...(current ?? []), sent]);
       setText("");
-      toast("Message sent. Our team will answer here.");
+      toast(t("Message sent. Our team will answer here."));
     } catch (caught) {
       setError(
         caught instanceof ApiError && caught.code === "rate_limited"
-          ? "That's a lot of messages in a minute. Wait a moment and try again."
+          ? t("That's a lot of messages in a minute. Wait a moment and try again.")
           : caught instanceof ApiError
-            ? caught.message
-            : "The message didn't go through. Try again.",
+            ? t(caught.message)
+            : t("The message didn't go through. Try again."),
       );
     } finally {
       setBusy(false);
@@ -227,24 +228,24 @@ function Messages({ api, draft }: { api: Api; draft: string }) {
   }
 
   return (
-    <section className="chat" aria-label="Messages with the bank">
+    <section className="chat" aria-label={t("Messages with the bank")}>
       <div className="chat-head">
         <span className="bubble-avatar" aria-hidden="true">
           A
         </span>
         <div>
           <b>{BANK_NAME} team</b>
-          <span className="muted small">Secure messages. We usually answer within a business day.</span>
+          <span className="muted small">{t("Secure messages. We usually answer within a business day.")}</span>
         </div>
-        <button type="button" className="icon-button" aria-label="Check for new messages" onClick={() => void load()}>
+        <button type="button" className="icon-button" aria-label={t("Check for new messages")} onClick={() => void load()}>
           <Icon name="refresh" />
         </button>
       </div>
       <div className="chat-log" role="log" aria-live="polite">
-        {messages === null && <p className="muted">Loading your messages…</p>}
+        {messages === null && <p className="muted">{t("Loading your messages…")}</p>}
         {messages?.length === 0 && (
           <p className="muted chat-empty">
-            No messages yet. Write to us about anything: a payment, a check, your accounts. Our team answers here.
+            {t("No messages yet. Write to us about anything: a payment, a check, your accounts. Our team answers here.")}
           </p>
         )}
         {messages?.map((message) => (
@@ -255,10 +256,10 @@ function Messages({ api, draft }: { api: Api; draft: string }) {
               </span>
             )}
             <div className="bubble">
-              <span className="sr-only">{message.from_bank ? "The bank: " : "You: "}</span>
+              <span className="sr-only">{message.from_bank ? t("The bank:") : t("You:")} </span>
               <p>{message.body}</p>
               <span className="bubble-time">
-                {new Date(message.created_at).toLocaleString("en-GB", {
+                {new Date(message.created_at).toLocaleString(locale(), {
                   day: "numeric",
                   month: "short",
                   hour: "2-digit",
@@ -277,21 +278,21 @@ function Messages({ api, draft }: { api: Api; draft: string }) {
       )}
       <form className="composer" onSubmit={send}>
         <label className="sr-only" htmlFor="message-text">
-          Your message
+          {t("Your message")}
         </label>
         <textarea
           id="message-text"
           rows={2}
           maxLength={MESSAGE_MAX}
-          placeholder="Write to the bank…"
+          placeholder={t("Write to the bank…")}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
-        <button type="submit" className="primary" disabled={busy || !text.trim()} aria-label="Send message">
+        <button type="submit" className="primary" disabled={busy || !text.trim()} aria-label={t("Send message")}>
           <Icon name="send" />
         </button>
       </form>
-      <p className="muted small chat-note">Never write your password or a 2FA code in a message. We'll never ask for them.</p>
+      <p className="muted small chat-note">{t("Never write your password or a 2FA code in a message. We'll never ask for them.")}</p>
     </section>
   );
 }

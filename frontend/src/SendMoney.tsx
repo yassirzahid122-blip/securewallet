@@ -5,9 +5,10 @@ import { Amount } from "./Amount";
 import { type Api, ApiError, type Recipient, type Wallet } from "./api";
 import { Icon } from "./Icon";
 import type { Payee } from "./ledger";
-import { formatMad, parseAmount } from "./money";
+import { decimalMark, formatMad, parseAmount } from "./money";
 import { initials } from "./names";
 import { useToast } from "./ui";
+import { t } from "./i18n";
 
 type Props = {
   api: Api;
@@ -76,20 +77,20 @@ export function SendMoney({
     event.preventDefault();
     setError("");
     if (!source) {
-      setError("Choose the account to send from.");
+      setError(t("Choose the account to send from."));
       return;
     }
     if (destination === "other") {
       if (!/^\d+$/.test(to)) {
-        setError("Enter the number of the account you're sending to.");
+        setError(t("Enter the number of the account you're sending to."));
         return;
       }
       if (ownIds.has(Number(to))) {
-        setError("That's one of your own accounts. Choose it under \"My accounts\".");
+        setError(t("That's one of your own accounts. Choose it under \"My accounts\"."));
         return;
       }
     } else if (!ownTarget) {
-      setError("Open a second account to move money between your own accounts.");
+      setError(t("Open a second account to move money between your own accounts."));
       return;
     }
     if (!amount.ok) {
@@ -97,7 +98,7 @@ export function SendMoney({
       return;
     }
     if (amount.centimes > source.balance) {
-      setError(`Not enough money in ${accountName(source)} for this transfer.`);
+      setError(t("Not enough money in {account} for this transfer.", { account: accountName(source) }));
       return;
     }
     if (destination === "own") {
@@ -123,9 +124,10 @@ export function SendMoney({
     setBusy(true);
     try {
       await api.transfer(source.id, toId, amount.centimes, key, note);
-      const name = destination === "own" && ownTarget ? accountName(ownTarget) : (recipient?.name ?? `account ${to}`);
+      const name = destination === "own" && ownTarget ? accountName(ownTarget) : (recipient?.name ?? t("account {number}", { number: to }));
       setSent({ centimes: amount.centimes, to: name });
-      toast(`${destination === "own" ? "Moved" : "Sent"} ${formatMad(amount.centimes)} to ${name}.`);
+      const params = { amount: formatMad(amount.centimes), name };
+      toast(destination === "own" ? t("Moved {amount} to {name}.", params) : t("Sent {amount} to {name}.", params));
       setStep("done");
       await onSent();
     } catch (caught) {
@@ -147,11 +149,11 @@ export function SendMoney({
   if (active.length === 0) {
     return (
       <section className="send" aria-labelledby="send-heading">
-        <h2 id="send-heading">Transfer money</h2>
+        <h2 id="send-heading">{t("Transfer money")}</h2>
         <p className="muted">
           {accounts.length === 0
-            ? "Open an account on the dashboard first."
-            : "Your accounts are frozen, so no money can leave them. Message the bank to sort it out."}
+            ? t("Open an account on the dashboard first.")
+            : t("Your accounts are frozen, so no money can leave them. Message the bank to sort it out.")}
         </p>
       </section>
     );
@@ -163,14 +165,14 @@ export function SendMoney({
         <span className="done-check" aria-hidden="true">
           <Icon name="check" size={34} />
         </span>
-        <h2 id="send-heading">{destination === "own" ? "Money moved" : "Money sent"}</h2>
+        <h2 id="send-heading">{destination === "own" ? t("Money moved") : t("Money sent")}</h2>
         {sent && (
           <p>
             <Amount centimes={sent.centimes} /> MAD to {sent.to}
           </p>
         )}
         <button type="button" className="primary" onClick={startOver}>
-          Make another transfer
+          {t("Make another transfer")}
         </button>
       </section>
     );
@@ -180,35 +182,35 @@ export function SendMoney({
     return (
       <form className="send" onSubmit={confirm} noValidate aria-labelledby="send-heading">
         <div className="send-head">
-          <button type="button" className="icon-button" onClick={() => setStep("details")} aria-label="Back to the details">
+          <button type="button" className="icon-button" onClick={() => setStep("details")} aria-label={t("Back to the details")}>
             <Icon name="back" />
           </button>
-          <h2 id="send-heading">Check and confirm</h2>
+          <h2 id="send-heading">{t("Check and confirm")}</h2>
         </div>
         <div className="review-amount">
-          <span className="muted small">{destination === "own" ? "You're moving" : "You're sending"}</span>
+          <span className="muted small">{destination === "own" ? t("You're moving") : t("You're sending")}</span>
           <Amount centimes={amount.centimes} size="hero" />
         </div>
         <dl className="review-lines">
           <div>
-            <dt>From</dt>
+            <dt>{t("From")}</dt>
             <dd>
               <b>{accountName(source)}</b>
-              <span className="muted small">Account {accountNumber(source.id)}</span>
+              <span className="muted small">{t("Account {number}", { number: accountNumber(source.id) })}</span>
             </dd>
           </div>
           <div>
-            <dt>To</dt>
+            <dt>{t("To")}</dt>
             <dd>
               {destination === "own" && ownTarget ? (
                 <>
                   <b>{accountName(ownTarget)}</b>
-                  <span className="muted small">Your account {accountNumber(ownTarget.id)}</span>
+                  <span className="muted small">{t("Your account {number}", { number: accountNumber(ownTarget.id) })}</span>
                 </>
               ) : recipient?.name ? (
                 <>
                   <b>{recipient.name}</b>
-                  <span className="muted small">Account {accountNumber(Number(to))}</span>
+                  <span className="muted small">{t("Account {number}", { number: accountNumber(Number(to)) })}</span>
                 </>
               ) : (
                 <b>Account {accountNumber(Number(to))}</b>
@@ -217,23 +219,23 @@ export function SendMoney({
           </div>
           {note.trim() && (
             <div>
-              <dt>Note</dt>
+              <dt>{t("Note")}</dt>
               <dd>{note.trim()}</dd>
             </div>
           )}
           <div>
-            <dt>Balance after</dt>
+            <dt>{t("Balance after")}</dt>
             <dd>
               <Amount centimes={source.balance - amount.centimes} />
             </dd>
           </div>
           <div>
-            <dt>Arrives</dt>
-            <dd>Now, free of charge</dd>
+            <dt>{t("Arrives")}</dt>
+            <dd>{t("Now, free of charge")}</dd>
           </div>
         </dl>
         {destination === "other" && !recipient?.name && (
-          <p className="notice">This person hasn't added a name. Check the account number with them before you send.</p>
+          <p className="notice">{t("This person hasn't added a name. Check the account number with them before you send.")}</p>
         )}
         {error && (
           <p className="error" role="alert">
@@ -241,7 +243,11 @@ export function SendMoney({
           </p>
         )}
         <button type="submit" className="primary big" disabled={busy}>
-          {busy ? "Sending…" : `${destination === "own" ? "Move" : "Send"} ${formatMad(amount.centimes)}`}
+          {busy
+              ? t("Sending…")
+              : destination === "own"
+                ? t("Move {amount}", { amount: formatMad(amount.centimes) })
+                : t("Send {amount}", { amount: formatMad(amount.centimes) })}
         </button>
       </form>
     );
@@ -249,9 +255,9 @@ export function SendMoney({
 
   return (
     <form className="send" onSubmit={review} noValidate aria-labelledby="send-heading">
-      <h2 id="send-heading">Transfer money</h2>
+      <h2 id="send-heading">{t("Transfer money")}</h2>
       <label>
-        From
+        {t("From")}
         <select value={fromId} onChange={(e) => edit(setFromId)(Number(e.target.value))}>
           {active.map((account) => (
             <option key={account.id} value={account.id}>
@@ -261,23 +267,23 @@ export function SendMoney({
         </select>
       </label>
 
-      <div className="segmented wide" role="group" aria-label="Send to">
+      <div className="segmented wide" role="group" aria-label={t("Send to")}>
         <button type="button" aria-pressed={destination === "other"} onClick={() => edit(setDestination)("other")}>
-          Someone else
+          {t("Someone else")}
         </button>
         <button type="button" aria-pressed={destination === "own"} onClick={() => edit(setDestination)("own")}>
-          My accounts
+          {t("My accounts")}
         </button>
       </div>
 
       {destination === "own" ? (
         others.length === 0 ? (
           <p className="muted small">
-            You have one account. Open a savings account on the dashboard to move money between them.
+            {t("You have one account. Open a savings account on the dashboard to move money between them.")}
           </p>
         ) : (
           <label>
-            To
+            {t("To")}
             <select value={ownTarget?.id ?? ""} onChange={(e) => edit(setOwnTo)(Number(e.target.value))}>
               {others.map((account) => (
                 <option key={account.id} value={account.id}>
@@ -291,7 +297,7 @@ export function SendMoney({
         <>
           {otherPayees.length > 0 && (
             <div className="payees">
-              <p className="muted small">Saved and recent</p>
+              <p className="muted small">{t("Saved and recent")}</p>
               <ul>
                 {otherPayees.map((payee) => (
                   <li key={payee.walletId}>
@@ -307,7 +313,7 @@ export function SendMoney({
                       <span className="payee-avatar" aria-hidden="true">
                         {payee.name ? initials(payee.name) : <Icon name="user" size={18} />}
                       </span>
-                      <span className="payee-name">{payee.name ?? `Account ${payee.walletId}`}</span>
+                      <span className="payee-name">{payee.name ?? t("Account {number}", { number: String(payee.walletId) })}</span>
                     </button>
                   </li>
                 ))}
@@ -315,27 +321,28 @@ export function SendMoney({
             </div>
           )}
           <label>
-            To account number
+            {t("To account number")}
             <input id="send-to" inputMode="numeric" value={to} onChange={(e) => edit(setTo)(e.target.value.trim())} />
           </label>
         </>
       )}
 
       <label>
-        Amount in MAD
+        {t("Amount in MAD")}
         <input
           id="send-amount"
           inputMode="decimal"
-          placeholder="0.00"
+          placeholder={`0${decimalMark()}00`}
           value={amountText}
           onChange={(e) => edit(setAmountText)(e.target.value)}
         />
       </label>
       <label>
-        Note <span className="optional">{destination === "own" ? "(optional)" : "(optional, you both see it)"}</span>
+        {t("Note")}{" "}
+        <span className="optional">{destination === "own" ? t("(optional)") : t("(optional, you both see it)")}</span>
         <input
           maxLength={NOTE_MAX}
-          placeholder={destination === "own" ? "Monthly saving, holiday fund…" : "Dinner, rent, a gift…"}
+          placeholder={destination === "own" ? t("Monthly saving, holiday fund…") : t("Dinner, rent, a gift…")}
           value={note}
           onChange={(e) => edit(setNote)(e.target.value)}
         />
@@ -346,7 +353,7 @@ export function SendMoney({
         </p>
       )}
       <button type="submit" className="primary" disabled={busy}>
-        {busy ? "Checking…" : "Continue"}
+        {busy ? t("Checking…") : t("Continue")}
       </button>
     </form>
   );
@@ -354,26 +361,26 @@ export function SendMoney({
 
 function sendError(caught: unknown): string {
   if (!(caught instanceof ApiError)) {
-    return "No answer from the server. Press the button again: it won't pay twice.";
+    return t("No answer from the server. Press the button again: it won't pay twice.");
   }
   switch (caught.code) {
     case "insufficient_funds":
-      return "Not enough money in that account for this transfer.";
+      return t("Not enough money in that account for this transfer.");
     case "recipient_not_found":
-      return "There's no account with that number.";
+      return t("There's no account with that number.");
     case "same_wallet":
-      return "You can't send money to the account it comes from.";
+      return t("You can't send money to the account it comes from.");
     case "wallet_not_active":
-      return "One of the accounts is frozen, so this transfer can't go through.";
+      return t("One of the accounts is frozen, so this transfer can't go through.");
     case "two_factor_code_required":
-      return "Enter the 6-digit code from your authenticator app.";
+      return t("Enter the 6-digit code from your authenticator app.");
     case "invalid_two_factor_code":
-      return "That code didn't work or was already used. Wait for the next one.";
+      return t("That code didn't work or was already used. Wait for the next one.");
     case "rate_limited":
-      return "That's a lot of requests in a minute. Wait a moment and try again.";
+      return t("That's a lot of requests in a minute. Wait a moment and try again.");
     case "validation_error":
-      return "Check the note: it can't contain line breaks.";
+      return t("Check the note: it can't contain line breaks.");
     default:
-      return caught.message;
+      return t(caught.message);
   }
 }

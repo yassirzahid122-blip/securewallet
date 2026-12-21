@@ -160,14 +160,14 @@ Later change: transfers of 5,000 MAD or more no longer need a 2FA code, and cust
 
 ### Phase 8 — Money features
 
-- [ ] Daily sending limit per account (20,000 MAD to other people by default, changed only by an admin), checked under the wallet lock
-- [ ] Saved payees with nicknames ("Mom", "Landlord"), one per account number
-- [ ] Scheduled and recurring transfers (once, weekly or monthly), run by a worker; a run that is retried or runs twice pays once
-- [ ] Money requests: ask someone for an amount, they pay or decline it in one step, a request is paid once
-- [ ] Savings goals: a target amount and date on a savings account, with progress from the ledger
-- [ ] Virtual debit card per checking account: freeze and unfreeze, and a per-payment limit, checked in the transfer service
-- [ ] Spending insights: this month's money out grouped by category, from notes and counterparties
-- [ ] Monthly PDF statement per account, with opening and closing balances from the ledger
+- [x] Daily sending limit per account (20,000 MAD to other people by default, changed only by an admin), checked under the wallet lock
+- [x] Saved payees with nicknames ("Mom", "Landlord"), one per account number
+- [x] Scheduled and recurring transfers (once, weekly or monthly), run by a worker; a run that is retried or runs twice pays once
+- [x] Money requests: ask someone for an amount, they pay or decline it in one step, a request is paid once
+- [x] Savings goals: a target amount and date on a savings account, with progress from the ledger
+- [x] Virtual debit card per checking account: freeze and unfreeze, a per-payment limit, and simulated card payments checked under the wallet lock
+- [x] Spending insights: this month's money out grouped by category, from notes and counterparties
+- [x] Monthly PDF statement per account, with opening and closing balances from the ledger
 - [ ] Web app screens for all of the above
 
 Done when tests show: two runs of the same scheduled transfer at the same moment pay once, a payment that would pass the daily limit is refused even when sent in parallel, a request can't be paid twice, a frozen card blocks payments, and the ledger still sums to the total deposited.

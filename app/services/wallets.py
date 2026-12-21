@@ -1,6 +1,6 @@
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,14 @@ class AccountLimitError(Exception):
 
 
 class WalletNotActiveError(Exception):
+    pass
+
+
+class NotSavingsError(Exception):
+    pass
+
+
+class GoalDateError(Exception):
     pass
 
 
@@ -120,6 +128,23 @@ def get_owned(session: Session, user_id: int, wallet_id: int) -> Wallet:
 
 def view(session: Session, user_id: int, wallet_id: int) -> WalletView:
     return _view(session, get_owned(session, user_id, wallet_id))
+
+
+def set_goal(
+    session: Session, user_id: int, wallet_id: int, amount: int | None, target_on: date | None
+) -> WalletView:
+    """Set or clear (amount None) the savings goal of one of the user's savings accounts."""
+    wallet = get_owned(session, user_id, wallet_id)
+    if wallet.account_type != "savings":
+        raise NotSavingsError
+    if target_on is not None and target_on <= datetime.now(UTC).date():
+        raise GoalDateError
+    wallet.goal_amount, wallet.goal_on = amount, target_on
+    audit.record(
+        session, "wallet.goal_set", user_id, {"wallet_id": wallet_id, "goal_amount": amount}
+    )
+    session.commit()
+    return _view(session, wallet)
 
 
 def list_for_user(session: Session, user_id: int) -> list[WalletView]:

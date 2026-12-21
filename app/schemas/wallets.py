@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
@@ -34,6 +34,13 @@ class WalletOut(BaseModel):
     balance: int = Field(description="Balance in centimes, computed from the ledger")
     daily_limit: int = Field(description="Most it can send to other people in 24 hours")
     sent_today: int = Field(description="Sent to other people in the last 24 hours")
+    goal_amount: int | None = Field(description="Savings goal in centimes, if one is set")
+    goal_on: date | None = Field(description="The date the goal should be reached by")
+
+
+class GoalRequest(BaseModel):
+    amount: Centimes
+    target_on: date | None = None
 
 
 class DepositRequest(BaseModel):

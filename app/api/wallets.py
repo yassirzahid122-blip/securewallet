@@ -9,6 +9,7 @@ from app.api.idempotency import IdempotencyKeyHeader, run_idempotent
 from app.api.rate_limits import limit_recipient_lookups
 from app.schemas.wallets import (
     DepositRequest,
+    GoalRequest,
     HistoryItemOut,
     RecipientOut,
     TransferOut,
@@ -37,6 +38,8 @@ def _out(view: WalletView) -> WalletOut:
         balance=view.balance,
         daily_limit=view.daily_limit,
         sent_today=view.sent_today,
+        goal_amount=w.goal_amount,
+        goal_on=w.goal_on,
     )
 
 
@@ -81,6 +84,43 @@ def get_wallet(wallet_id: int, user: CurrentUser, session: SessionDep) -> Wallet
         return _out(wallets.view(session, user.id, wallet_id))
     except wallets.WalletNotFoundError:
         raise _not_found() from None
+
+
+@router.put("/{wallet_id}/goal")
+def set_goal(
+    wallet_id: int, body: GoalRequest, user: CurrentUser, session: SessionDep
+) -> WalletOut:
+    """Set a savings goal on one of your savings accounts: an amount, and optionally a date."""
+    try:
+        return _out(wallets.set_goal(session, user.id, wallet_id, body.amount, body.target_on))
+    except wallets.WalletNotFoundError:
+        raise _not_found() from None
+    except wallets.NotSavingsError:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "not_a_savings_account",
+            "Goals are for savings accounts",
+        ) from None
+    except wallets.GoalDateError:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "goal_date_in_past",
+            "The goal date must be in the future",
+        ) from None
+
+
+@router.delete("/{wallet_id}/goal")
+def remove_goal(wallet_id: int, user: CurrentUser, session: SessionDep) -> WalletOut:
+    try:
+        return _out(wallets.set_goal(session, user.id, wallet_id, None, None))
+    except wallets.WalletNotFoundError:
+        raise _not_found() from None
+    except wallets.NotSavingsError:
+        raise ApiError(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "not_a_savings_account",
+            "Goals are for savings accounts",
+        ) from None
 
 
 @router.post(

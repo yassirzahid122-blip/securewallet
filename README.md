@@ -45,6 +45,17 @@ Testcontainers, k6, Docker Compose, GitHub Actions. Web app: React 19, TypeScrip
   blocked). The check stays pending until an admin approves it, and approval locks the
   check's row, so two admins clicking at once credit it once.
 - **Secure messages** between a customer and the bank, answered by an admin.
+- **Daily sending limit.** Each account can send up to 20,000 MAD to other people in any
+  24 hours (an admin can change it). It's checked under the wallet lock, so payments sent
+  in parallel can't slip past it together.
+- **Saved payees, money requests and scheduled transfers.** Ask someone for money and they
+  pay it once (the request row is locked while paying). A worker pays scheduled transfers
+  once, weekly or monthly; a unique (schedule, date) row means a date is never paid twice,
+  even by two workers at once.
+- **Virtual debit cards** per checking account: freeze, a per-payment limit, and simulated
+  card payments. Only the last four digits are stored.
+- **Savings goals, spending insights and monthly PDF statements,** all worked out from the
+  ledger.
 
 ## Run it
 
@@ -63,7 +74,8 @@ docker compose up
 ```
 
 The API is at http://localhost:8000, and the interactive Swagger page at
-http://localhost:8000/docs.
+http://localhost:8000/docs. A `worker` container runs next to it and pays scheduled
+transfers when they're due (it checks every minute).
 
 ## Try it in two minutes
 
@@ -113,8 +125,14 @@ bank, no real money):
 - **Dashboard:** the total across all your accounts with a 30-day chart, each account with
   its balance, recent activity from all of them, checks being reviewed, and a button that
   hides every amount. Open a new checking or savings account from here.
-- **Account pages:** one per account, with its activity, search, filters, a CSV statement,
-  and a details panel per movement with a receipt you can print or save as PDF.
+- **Account pages:** one per account, with its activity, search, filters, a CSV export,
+  monthly PDF statements, the daily limit left, a savings goal on savings accounts, and a
+  details panel per movement with a receipt you can print or save as PDF.
+- **Payments:** money requests (ask, pay, decline, cancel), scheduled transfers, and saved
+  payees, who also appear first on the transfer page.
+- **Cards:** a virtual debit card per checking account, a freeze switch, a per-payment
+  limit, and a demo shop payment to try them.
+- **Insights:** a month's money in and out, and where it went by category.
 - **Transfer in three steps:** from any account, to one of your own or to someone else's
   account number; the review shows whose account it is ("Sara B.") before money moves.
 - **Deposit a check:** the amount and a photo of each side (on a phone, the camera opens),
@@ -122,7 +140,8 @@ bank, no real money):
 - **Help:** instant answers to common questions, written in the app (no AI, nothing sent
   anywhere), and secure messages with the bank when they're not enough.
 - **Settings:** your name, two-factor login, password and recent sign-ins.
-- **Bank admin:** fraud alerts, check reviews with both photos, and customer messages.
+- **Bank admin:** fraud alerts, check reviews with both photos, customer messages, and
+  each account's daily limit.
   Light and dark themes; it works on a phone too.
 It needs [Node.js](https://nodejs.org/) 22.12 or later. With the API running:
 
@@ -220,11 +239,13 @@ flowchart LR
 ```text
 app/
   api/            routers, auth dependencies, idempotency, errors, security headers
-  services/       transfers, ledger, wallets, auth, two_factor, fraud, admin, demo
+  services/       transfers, ledger, wallets, auth, two_factor, fraud, admin, demo,
+                  payees, schedules, requests, cards, insights, statements
   repositories/   wallet locks and balances, user queries
   models/         SQLAlchemy tables
   security/       Argon2 passwords, JWTs, TOTP, audit log, rate limits, client IP
-  cli.py          make-admin and seed-demo, kept off the HTTP API on purpose
+  cli.py          make-admin, seed-demo and run-scheduled (the worker), kept off the
+                  HTTP API on purpose
 migrations/       Alembic, including the insert-only triggers
 tests/unit        no database
 tests/integration real PostgreSQL 17 and Redis 8 in Testcontainers
@@ -309,9 +330,9 @@ uv run pytest
 
 | Tests | What they prove |
 | --- | --- |
-| 81 unit tests | Ledger entries, amount validation, password hashing, JWTs, TOTP, short names, client IP, security headers, settings |
-| 159 integration tests, real PostgreSQL and Redis | Transfers and notes, several accounts, check deposits (fake images, duplicates, two approvals at once), messages, idempotency, ownership (404 on others' wallets), the recipient name check, 2FA, sessions and token reuse, lockout, rate limits, audit log and sign-in activity, fraud alerts, admin routes, demo seed |
-| Concurrency tests | 200 transfers at once from one wallet never overdraw; 200 opposite transfers never deadlock; one key sent 20 times at once pays once |
+| 102 unit tests | Ledger entries, amount validation, password hashing, JWTs, TOTP, short names, client IP, security headers, settings, schedule dates, spending categories |
+| 200 integration tests, real PostgreSQL and Redis | Transfers and notes, several accounts, check deposits (fake images, duplicates, two approvals at once), messages, idempotency, ownership (404 on others' wallets), the recipient name check, 2FA, sessions and token reuse, lockout, rate limits, audit log and sign-in activity, fraud alerts, admin routes, demo seed, daily limits, payees, scheduled transfers, money requests, savings goals, cards, insights, PDF statements |
+| Concurrency tests | 200 transfers at once from one wallet never overdraw; 200 opposite transfers never deadlock; one key sent 20 times at once pays once; 10 parallel payments against the daily limit let exactly 6 through; 4 workers on 10 due schedules pay each once; one request paid 5 times at once is paid once |
 | Property test | Random deposits and transfers: the ledger always sums to what was deposited |
 
 **Load test** ([k6 script](tests/load/transfers.js)): 500 transfers between 50 wallets

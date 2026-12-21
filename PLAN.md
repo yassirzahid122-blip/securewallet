@@ -168,7 +168,7 @@ Later change: transfers of 5,000 MAD or more no longer need a 2FA code, and cust
 - [x] Virtual debit card per checking account: freeze and unfreeze, a per-payment limit, and simulated card payments checked under the wallet lock
 - [x] Spending insights: this month's money out grouped by category, from notes and counterparties
 - [x] Monthly PDF statement per account, with opening and closing balances from the ledger
-- [ ] Web app screens for all of the above
+- [x] Web app screens for all of the above
 
 Done when tests show: two runs of the same scheduled transfer at the same moment pay once, a payment that would pass the daily limit is refused even when sent in parallel, a request can't be paid twice, a frozen card blocks payments, and the ledger still sums to the total deposited.
 

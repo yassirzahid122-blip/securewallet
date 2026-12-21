@@ -23,6 +23,24 @@ services:
       redis:
         condition: service_healthy
 
+  # Pays scheduled transfers when they're due, one pass a minute. Running two of these is
+  # safe: they skip the schedules the other is paying (SELECT ... FOR UPDATE SKIP LOCKED).
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      POSTGRES_PORT: 5432
+      REDIS_URL: redis://redis:6379/0
+    command: ["python", "-m", "app.cli", "run-scheduled", "--every", "60"]
+    volumes:
+      - ./app:/code/app
+    depends_on:
+      api:
+        condition: service_started
+
   db:
     image: postgres:17-alpine
     environment:

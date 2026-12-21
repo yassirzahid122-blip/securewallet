@@ -79,8 +79,9 @@ def empty_tables() -> Iterator[None]:
     with db.get_engine().begin() as connection:
         connection.execute(
             text(
-                "TRUNCATE payees, checks, messages, fraud_alerts, ledger_entries, transfers,"
-                " refresh_tokens, idempotency_keys, user_devices"
+                "TRUNCATE scheduled_runs, scheduled_transfers, payees, checks, messages,"
+                " fraud_alerts, ledger_entries, transfers, refresh_tokens, idempotency_keys,"
+                " user_devices"
             )
         )
         connection.execute(text("DELETE FROM wallets WHERE kind = 'user'"))

@@ -2,6 +2,7 @@
 
     docker compose exec api python -m app.cli make-admin someone@example.com
     docker compose exec api python -m app.cli seed-demo
+    python -m app.cli run-scheduled --every 60   (the worker service in docker-compose.yml)
 
 Making an admin through the API would need an admin to exist first, and would put the
 most powerful action in the app behind a single endpoint that attackers could aim at.
@@ -9,11 +10,14 @@ Needing a shell on the server is a much higher bar.
 """
 
 import argparse
+import logging
 import sys
+import time
 from collections.abc import Sequence
 
 from app.db import get_sessionmaker
-from app.services import admin, demo
+from app.logs import setup_logging
+from app.services import admin, demo, schedules
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -24,10 +28,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser(
         "seed-demo", help="create five demo users with three months of history (not in production)"
     )
+    run = commands.add_parser("run-scheduled", help="pay the scheduled transfers that are due")
+    run.add_argument(
+        "--every", type=int, metavar="SECONDS", help="keep running, one pass every SECONDS"
+    )
     args = parser.parse_args(argv)
 
     if args.command == "seed-demo":
         return _seed_demo()
+    if args.command == "run-scheduled":
+        return _run_scheduled(args.every)
 
     with get_sessionmaker()() as session:
         try:
@@ -57,6 +67,20 @@ def _seed_demo() -> int:
     print(f"Password for all of them: {demo.DEMO_PASSWORD}")
     print("Swagger: http://localhost:8000/docs > Authorize > log in with one of them.")
     return 0
+
+
+def _run_scheduled(every: int | None) -> int:
+    setup_logging()
+    log = logging.getLogger("app.worker")
+    while True:
+        with get_sessionmaker()() as session:
+            summary = schedules.run_due(session)
+        if summary.paid or summary.failed:
+            log.info("scheduled transfers", extra={"paid": summary.paid, "failed": summary.failed})
+        if every is None:
+            print(f"Scheduled transfers: {summary.paid} paid, {summary.failed} failed.")
+            return 0
+        time.sleep(every)
 
 
 def _mad(centimes: int) -> str:

@@ -156,6 +156,39 @@ The web app becomes a demo bank, **Atlas Savings & Trust** (an invented name, ma
 
 Done when tests show: a check is credited once even when two admins approve it at the same moment, nobody can see another user's check photos or messages, a file that isn't a JPEG or PNG is refused, and the ledger still sums to the total deposited.
 
+Later change: transfers of 5,000 MAD or more no longer need a 2FA code, and customers no longer see two-factor login in Settings (admins still need it). Phase 8 adds a daily sending limit in its place.
+
+### Phase 8 — Money features
+
+- [ ] Daily sending limit per account (20,000 MAD to other people by default, changed only by an admin), checked under the wallet lock
+- [ ] Saved payees with nicknames ("Mom", "Landlord"), one per account number
+- [ ] Scheduled and recurring transfers (once, weekly or monthly), run by a worker; a run that is retried or runs twice pays once
+- [ ] Money requests: ask someone for an amount, they pay or decline it in one step, a request is paid once
+- [ ] Savings goals: a target amount and date on a savings account, with progress from the ledger
+- [ ] Virtual debit card per checking account: freeze and unfreeze, and a per-payment limit, checked in the transfer service
+- [ ] Spending insights: this month's money out grouped by category, from notes and counterparties
+- [ ] Monthly PDF statement per account, with opening and closing balances from the ledger
+- [ ] Web app screens for all of the above
+
+Done when tests show: two runs of the same scheduled transfer at the same moment pay once, a payment that would pass the daily limit is refused even when sent in parallel, a request can't be paid twice, a frozen card blocks payments, and the ledger still sums to the total deposited.
+
+### Phase 9 — Platform
+
+- [ ] Refresh token in an HttpOnly, Secure, SameSite cookie, so a reload keeps you logged in and scripts still can't read the token
+- [ ] Live updates with Server-Sent Events and Redis pub/sub, and a notification bell (check reviewed, message answered, money received, request paid)
+- [ ] A support role: reads and answers messages, can't approve checks or freeze accounts
+- [ ] Prometheus metrics and a Grafana dashboard in Docker Compose
+- [ ] End-to-end tests with Playwright in CI: log in, move money, deposit a check, approve it as admin
+
+Done when: a reload keeps the session, a check approval reaches the customer's open page within 2 seconds without a refresh, support gets 403 on check and fraud routes, and the end-to-end tests pass in CI.
+
+### Phase 10 — Polish and delivery
+
+- [ ] Arabic (right to left) and French, with English as the default
+- [ ] Desktop screenshots of every screen and a short GIF of the demo in the README
+- [ ] Live demo online on free hosting with no card
+- [ ] Public repo (Yassir), leaked tokens revoked (Yassir)
+
 ## Timeline
 
 | Week | Phase |

@@ -35,7 +35,7 @@ def test_name_is_set_at_sign_up_and_can_be_changed(client: TestClient) -> None:
 def test_a_name_with_control_characters_is_refused(client: TestClient) -> None:
     sara = _user(client, "sara@example.com")
 
-    for bad in ["", "   ", "Sara\nAdmin", "x" * 81]:
+    for bad in ["", "   ", "Sara\nAdmin", "x" * 81, "Sara\u202eB"]:
         response = client.patch("/auth/me", json={"full_name": bad}, headers=sara)
         assert response.status_code == 422, bad
 
